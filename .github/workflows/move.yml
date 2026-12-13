@@ -13,7 +13,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/ayman-mamdoh/koki.git /tmp/koki
           cp -a /tmp/koki/quran-kids/. .
-          grep -rl '/koki/quran-kids/' --include='*.html' --include='*.js' --include='*.css' --include='*.webmanifest' . | xargs -r sed -i 's|/koki/quran-kids/|/quran-kids/|g'
+          grep -rl '/koki/quran-kids/' --include='*.html' --include='*.js' --include='*.css' --include='*.webmanifest' . | xargs -r sed -i 's|/koki/quran-kids/|/quran-kids/|g' || true
           sed -i "s/{ id: 'alafasy'/{ id: 'ar.alafasy'/; s/{ id: 'husary'/{ id: 'ar.husary'/; s/{ id: 'abdulbasit'/{ id: 'ar.abdulbasitmurattal'/" app.js
           grep -n "ar.alafasy" app.js
           grep -n "ar.husary" app.js
