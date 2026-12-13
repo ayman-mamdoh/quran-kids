@@ -1,0 +1,677 @@
+/* ============ قرآني الصغير ============ */
+const RECITERS = {
+  alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
+  husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
+  abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 }
+};
+const AUDIO_CACHE = 'qk-audio-v1';
+
+const state = {
+  data: null,
+  surah: null,
+  mode: 'read',
+  reciter: localStorage.getItem('qk.reciter') || 'alafasy',
+  speed: parseFloat(localStorage.getItem('qk.speed') || '1'),
+  repeat: parseInt(localStorage.getItem('qk.repeat') || '2', 10),
+  gapSec: parseInt(localStorage.getItem('qk.gap') || '3', 10),
+  trace: { byWord: true, wi: 0, color: '#2e7d32', width: 16, erasing: false },
+  done: JSON.parse(localStorage.getItem('qk.done') || '{}'),
+  last: parseInt(localStorage.getItem('qk.last') || '0', 10)
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const audio = new Audio();
+audio.preload = 'auto';
+
+function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
+function audioUrl(globalAyah) {
+  return `https://cdn.islamic.network/quran/audio/${RECITERS[state.reciter].q}/${RECITERS[state.reciter].id}/${globalAyah}.mp3`;
+}
+function toast(msg, ms = 1800) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.add('hidden'), ms);
+}
+function esc(s) { return (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function ayahCount(n) {
+  if (n === 1) return 'آية واحدة';
+  if (n === 2) return 'آيتان';
+  if (n >= 3 && n <= 10) return n + ' آيات';
+  return n + ' آية';
+}
+function short(t, max = 240) {
+  if (!t) return '';
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const dot = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('،'));
+  return (dot > max * 0.55 ? cut.slice(0, dot + 1) : cut) + ' …';
+}
+
+/* ---------------- رسوم كارتونية ---------------- */
+const ICONS = {
+  star: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 6l7.6 15.6L56 24l-12 11.6L47 52 32 44.4 17 52l3-16.4L8 24l16.4-2.4z" fill="#ffd54f" stroke="#f9a825" stroke-width="3" stroke-linejoin="round"/><circle cx="26" cy="28" r="2.4" fill="#8d6e1f"/><circle cx="38" cy="28" r="2.4" fill="#8d6e1f"/><path d="M27 34c2 2.4 8 2.4 10 0" stroke="#8d6e1f" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  moon: `<svg viewBox="0 0 64 64" fill="none"><path d="M40 8a24 24 0 100 48 20 20 0 010-48z" fill="#ffe082" stroke="#f9a825" stroke-width="3" stroke-linejoin="round"/><circle cx="30" cy="26" r="2.2" fill="#8d6e1f"/><circle cx="30" cy="38" r="2.2" fill="#8d6e1f"/><path d="M22 32h.01" stroke="#8d6e1f"/><path d="M46 16l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#4fc3f7"/></svg>`,
+  sun: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="14" fill="#ffd54f" stroke="#f9a825" stroke-width="3"/><g stroke="#f9a825" stroke-width="3.4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13 13l5 5M46 46l5 5M51 13l-5 5M18 46l-5 5"/></g><circle cx="27" cy="30" r="2" fill="#8d6e1f"/><circle cx="37" cy="30" r="2" fill="#8d6e1f"/><path d="M27 36c2 2 8 2 10 0" stroke="#8d6e1f" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  cloud: `<svg viewBox="0 0 64 64" fill="none"><path d="M20 40a10 10 0 010-20 13 13 0 0124-3 9 9 0 011 23z" fill="#e1f5fe" stroke="#4fc3f7" stroke-width="3" stroke-linejoin="round"/><g stroke="#4fc3f7" stroke-width="3.4" stroke-linecap="round"><path d="M24 47l-2 6M34 47l-2 6M44 47l-2 6"/></g></svg>`,
+  palm: `<svg viewBox="0 0 64 64" fill="none"><path d="M30 56c0-14 1-22 4-30" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/><path d="M34 24c-6-8-16-8-22-4 8-2 14 1 18 6z" fill="#66bb6a"/><path d="M34 24c6-8 16-8 22-4-8-2-14 1-18 6z" fill="#4caf50"/><path d="M34 22c-2-9 3-15 8-17-4 5-5 11-4 17z" fill="#81c784"/><circle cx="30" cy="30" r="3.4" fill="#ff8a65"/><circle cx="39" cy="30" r="3.4" fill="#ff8a65"/></svg>`,
+  bird: `<svg viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="36" rx="16" ry="13" fill="#90caf9" stroke="#1e88e5" stroke-width="3"/><circle cx="44" cy="26" r="9" fill="#90caf9" stroke="#1e88e5" stroke-width="3"/><path d="M52 26l7 3-7 3z" fill="#ffb300"/><circle cx="46" cy="24" r="1.8" fill="#0d47a1"/><path d="M20 34c-8 0-12-4-13-8 6 0 11 3 13 8z" fill="#64b5f6"/><path d="M26 46l-3 8M38 46l3 8" stroke="#ffb300" stroke-width="3" stroke-linecap="round"/></svg>`,
+  flower: `<svg viewBox="0 0 64 64" fill="none"><g fill="#f48fb1"><circle cx="32" cy="18" r="9"/><circle cx="32" cy="42" r="9"/><circle cx="19" cy="30" r="9"/><circle cx="45" cy="30" r="9"/></g><circle cx="32" cy="30" r="8" fill="#ffd54f" stroke="#f9a825" stroke-width="2.4"/><path d="M32 44v14" stroke="#66bb6a" stroke-width="4" stroke-linecap="round"/></svg>`,
+  book: `<svg viewBox="0 0 64 64" fill="none"><path d="M8 14h20a4 4 0 014 4v34a4 4 0 00-4-4H8z" fill="#fff" stroke="#8d6e63" stroke-width="3" stroke-linejoin="round"/><path d="M56 14H36a4 4 0 00-4 4v34a4 4 0 014-4h20z" fill="#fff" stroke="#8d6e63" stroke-width="3" stroke-linejoin="round"/><path d="M14 24h10M14 32h10M40 24h10M40 32h10" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round"/><path d="M32 6l3 6 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z" fill="#ffd54f" stroke="#f9a825" stroke-width="2"/></svg>`,
+  heart: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 54S10 40 10 25a11 11 0 0122-4 11 11 0 0122 4c0 15-22 29-22 29z" fill="#ff8a80" stroke="#e53935" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="24" r="2.2" fill="#fff"/><circle cx="39" cy="24" r="2.2" fill="#fff"/><path d="M26 31c2 2.6 10 2.6 12 0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  lantern: `<svg viewBox="0 0 64 64" fill="none"><path d="M26 8h12" stroke="#8d6e63" stroke-width="3" stroke-linecap="round"/><path d="M32 8v5" stroke="#8d6e63" stroke-width="3"/><path d="M20 18h24l-3 26H23z" fill="#ffe082" stroke="#f9a825" stroke-width="3" stroke-linejoin="round"/><path d="M23 44h18l-2 8H25z" fill="#ffb300" stroke="#f9a825" stroke-width="3" stroke-linejoin="round"/><path d="M32 24v10M27 29h10" stroke="#ff7043" stroke-width="3" stroke-linecap="round"/></svg>`
+};
+const MASCOT = `<svg class="mascot" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+<path d="M50 8l10.4 21.2L84 32l-16.4 16 3.9 22.4L50 59.6 28.5 70.4 32.4 48 16 32l23.6-2.8z" fill="#ffd54f" stroke="#f9a825" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="41" cy="40" r="4" fill="#6d4c00"/><circle cx="59" cy="40" r="4" fill="#6d4c00"/>
+<circle cx="34" cy="48" r="3.4" fill="#ffab91" opacity=".9"/><circle cx="66" cy="48" r="3.4" fill="#ffab91" opacity=".9"/>
+<path d="M42 50c3 4.4 13 4.4 16 0" stroke="#6d4c00" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M84 12l2.4 5 5 2.4-5 2.4-2.4 5-2.4-5-5-2.4 5-2.4z" fill="#4fc3f7"/>
+<path d="M14 70l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#b39ddb"/></svg>`;
+
+const SURAH_ICON = {
+  1: 'book', 78: 'cloud', 79: 'bird', 80: 'sun', 81: 'moon', 82: 'star', 83: 'heart', 84: 'cloud',
+  85: 'star', 86: 'star', 87: 'sun', 88: 'flower', 89: 'lantern', 90: 'palm', 91: 'sun', 92: 'moon',
+  93: 'sun', 94: 'heart', 95: 'flower', 96: 'book', 97: 'lantern', 98: 'book', 99: 'palm', 100: 'bird',
+  101: 'star', 102: 'heart', 103: 'lantern', 104: 'star', 105: 'bird', 106: 'palm', 107: 'heart',
+  108: 'flower', 109: 'moon', 110: 'star', 111: 'heart', 112: 'star', 113: 'lantern', 114: 'moon'
+};
+function iconFor(n) { return ICONS[SURAH_ICON[n] || 'star']; }
+
+/* ---------------- الصفحة الرئيسية ---------------- */
+function renderHome() {
+  const surahs = state.data.surahs;
+  const last = surahs.find(s => s.n === state.last);
+  const doneCount = surahs.filter(s => state.done[s.n]).length;
+  app.innerHTML = `
+  <div class="hero">
+    ${MASCOT}
+    <div>
+      <h1>قرآني الصغير</h1>
+      <p>نتعلّم ونحفظ جزء عمّ بإذن الله</p>
+    </div>
+  </div>
+  ${last ? `<div class="resume" id="resume">
+      <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
+      <button class="go">تابع ▶</button>
+    </div>` : ''}
+  <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
+  <div class="grid">
+    ${surahs.map((s, i) => `
+      <div class="card c${(i % 5) + 1}" data-surah="${s.n}">
+        <div class="num">${s.n}</div>
+        ${state.done[s.n] ? '<div class="done">تم ⭐</div>' : ''}
+        <div class="ic">${iconFor(s.n)}</div>
+        <div class="nm">${esc(s.name)}</div>
+        <div class="sub">${ayahCount(s.ayahs.length)}</div>
+      </div>`).join('')}
+  </div>
+  <p class="foot">
+    نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
+    التلاوة: cdn.islamic.network · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر في تفسير القرآن الكريم
+  </p>`;
+  app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah));
+  const r = $('#resume');
+  if (r) r.onclick = () => openSurah(state.last);
+}
+
+/* ---------------- شاشة السورة ---------------- */
+const MODES = [
+  { id: 'read', label: 'قراءة', ic: '📖' },
+  { id: 'listen', label: 'سماع', ic: '🎧' },
+  { id: 'repeat', label: 'ترديد', ic: '🎤' },
+  { id: 'write', label: 'كتابة', ic: '✏️' },
+  { id: 'mean', label: 'معاني', ic: '💡' }
+];
+
+function openSurah(n, mode) {
+  state.surah = state.data.surahs.find(s => s.n === n);
+  state.mode = mode || state.mode || 'read';
+  state.trace.wi = 0;
+  state.last = n; save('last', n);
+  stopAll();
+  renderSurah();
+  window.scrollTo({ top: 0 });
+}
+
+function renderSurah() {
+  const s = state.surah;
+  app.innerHTML = `
+  <div class="topbar">
+    <button class="iconbtn" id="back" aria-label="رجوع">↩</button>
+    <h2>سورة ${esc(s.name)}</h2>
+    <button class="iconbtn" id="settings" aria-label="إعدادات">⚙️</button>
+  </div>
+  <div class="tabs">
+    ${MODES.map(m => `<button class="tab ${state.mode === m.id ? 'on' : ''}" data-mode="${m.id}">
+      <span class="ti">${m.ic}</span><span>${m.label}</span></button>`).join('')}
+  </div>
+  <div id="pane"></div>`;
+  $('#back').onclick = () => { stopAll(); renderHome(); window.scrollTo({ top: 0 }); };
+  $('#settings').onclick = openSettings;
+  app.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    if (state.mode === t.dataset.mode) return;
+    stopAll();
+    state.mode = t.dataset.mode;
+    renderSurah();
+  });
+  renderPane();
+}
+
+function renderPane() {
+  const p = $('#pane');
+  if (state.mode === 'read') p.innerHTML = readHTML();
+  else if (state.mode === 'listen' || state.mode === 'repeat') p.innerHTML = playerHTML();
+  else if (state.mode === 'write') p.innerHTML = writeHTML();
+  else p.innerHTML = meanHTML();
+  bindPane();
+}
+
+function basmalaHTML() {
+  const s = state.surah;
+  if (s.n === 1 || s.n === 9) return '';
+  return `<div class="basmala">${esc(state.data.basmala)}</div>`;
+}
+
+/* ---------- قراءة ---------- */
+function readHTML() {
+  const s = state.surah;
+  return basmalaHTML() + s.ayahs.map(a => `
+    <div class="ayah" data-ayah="${a.i}">
+      <div class="head">
+        <span class="badge">${a.i}</span>
+        <button class="play" data-play="${a.i}">🔊 استمع</button>
+      </div>
+      <div class="txt">${a.w.map((w, i) =>
+        `<span class="word" data-w="${i}" data-ayah="${a.i}">${esc(w.t)}</span>`).join(' ')}</div>
+    </div>`).join('') +
+    `<p class="hint">اضغط على أي كلمة لتعرف معناها 💡</p>`;
+}
+
+/* ---------- سماع / ترديد ---------- */
+function playerHTML() {
+  const s = state.surah;
+  const isRepeat = state.mode === 'repeat';
+  return `
+  ${basmalaHTML()}
+  <div class="player" id="player">
+    <div class="pmeta" id="pmeta">الآية ١</div>
+    <div class="ptxt" id="ptxt">${esc(s.ayahs[0].text)}</div>
+    <div class="dots" id="dots">${s.ayahs.map((a, i) => `<i data-d="${i}"></i>`).join('')}</div>
+    <div class="row">
+      <button class="round" id="prev" aria-label="السابقة">⏭</button>
+      <button class="bigbtn" id="playBtn">▶ ابدأ</button>
+      <button class="round" id="next" aria-label="التالية">⏮</button>
+    </div>
+    ${isRepeat ? `
+    <div class="row" style="margin-top:14px">
+      <span class="chip" style="pointer-events:none">وقت الترديد</span>
+      ${[2, 3, 5, 7].map(g => `<button class="chip ${state.gapSec === g ? 'on' : ''}" data-gap="${g}">${g} ثانية</button>`).join('')}
+    </div>` : ''}
+    <div class="row" style="margin-top:10px">
+      <span class="chip" style="pointer-events:none">التكرار</span>
+      ${[1, 2, 3].map(r => `<button class="chip ${state.repeat === r ? 'on' : ''}" data-rep="${r}">${r}×</button>`).join('')}
+      <span class="chip" style="pointer-events:none">السرعة</span>
+      ${[0.75, 1, 1.25].map(sp => `<button class="chip ${state.speed === sp ? 'on' : ''}" data-speed="${sp}">${sp}×</button>`).join('')}
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="chip" id="dl">⬇ تحميل للسورة (للاستعمال بدون إنترنت)</button>
+    </div>
+    <div class="turnbanner" id="banner"><div><span class="mic">🎤</span>دورك الآن… اقرأ الآية</div></div>
+  </div>
+  <p class="hint">${isRepeat ? 'اسمع الآية، ثم اقرأها في وقت الترديد، ثم اسمعها مرة أخرى' : 'اسمع الآية وتابع القراءة بعينك'}</p>`;
+}
+
+/* ---------- كتابة ---------- */
+function writeHTML() {
+  return `
+  <div class="trace-info" id="traceInfo"></div>
+  <div class="trace-wrap" id="traceWrap">
+    <div class="guide" id="guide"></div>
+    <canvas id="trace"></canvas>
+  </div>
+  <div class="tools">
+    <button class="chip on" data-tm="word">كلمة كلمة</button>
+    <button class="chip" data-tm="ayah">الآية كاملة</button>
+  </div>
+  <div class="tools" id="colors">
+    ${['#2e7d32', '#1565c0', '#c62828', '#6a1b9a', '#ef6c00'].map(c =>
+      `<span class="swatch ${state.trace.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}"></span>`).join('')}
+    <button class="chip" id="eraser">🧽 ممحاة</button>
+    <button class="chip" id="clear">🗑 امسح الكل</button>
+  </div>
+  <div class="tools">
+    <button class="bigbtn small grape" id="prevW">◀ السابق</button>
+    <button class="bigbtn small green" id="nextW">التالي ▶</button>
+  </div>`;
+}
+
+/* ---------- معاني ---------- */
+function meanHTML() {
+  const s = state.surah;
+  return basmalaHTML() + s.ayahs.map(a => {
+    // اجمع الكلمات التي لها نفس المعنى (مثل: بسم الله)
+    const groups = [];
+    a.w.forEach(w => {
+      if (!w.m) return;
+      const last = groups[groups.length - 1];
+      if (last && last.m === w.m) last.t.push(w.t);
+      else groups.push({ m: w.m, t: [w.t] });
+    });
+    return `
+    <div class="mgroup">الآية ${a.i}</div>
+    ${groups.map(g => `
+      <div class="mrow">
+        <div class="mw">${g.t.map(esc).join(' ')}</div>
+        <div class="mm">${esc(g.m)}</div>
+      </div>`).join('')}
+    ${a.taf ? `<div class="mrow" style="background:#f4fbff">
+        <div class="mm"><b>معنى الآية:</b> ${esc(short(a.taf, 320))}</div></div>` : ''}
+  `;
+  }).join('');
+}
+
+/* ---------------- ربط الأحداث ---------------- */
+let traceCtx = null, drawing = false;
+
+function bindPane() {
+  const s = state.surah;
+
+  if (state.mode === 'read') {
+    app.querySelectorAll('.word').forEach(w => w.onclick = () => {
+      app.querySelectorAll('.word.sel').forEach(x => x.classList.remove('sel'));
+      w.classList.add('sel');
+      const a = s.ayahs.find(x => x.i === +w.dataset.ayah);
+      showWord(a, +w.dataset.w);
+    });
+    app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
+      const a = s.ayahs.find(x => x.i === +b.dataset.play);
+      stopAll();
+      playSingle(a.g);
+      b.textContent = '⏸ يعمل';
+      audio.onended = () => { b.textContent = '🔊 استمع'; };
+    });
+  }
+
+  if (state.mode === 'listen' || state.mode === 'repeat') {
+    const pane = $('#pane');
+    pane.querySelectorAll('[data-gap]').forEach(b => b.onclick = () => {
+      state.gapSec = +b.dataset.gap; save('gap', String(state.gapSec));
+      pane.querySelectorAll('[data-gap]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    pane.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
+      state.repeat = +b.dataset.rep; save('repeat', String(state.repeat));
+      pane.querySelectorAll('[data-rep]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    pane.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => {
+      state.speed = parseFloat(b.dataset.speed); save('speed', String(state.speed));
+      audio.playbackRate = state.speed;
+      pane.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    $('#playBtn').onclick = togglePlay;
+    $('#prev').onclick = () => { stopAll(); setNow(Math.max(0, nowIdx - 1)); };
+    $('#next').onclick = () => { stopAll(); setNow(Math.min(s.ayahs.length - 1, nowIdx + 1)); };
+    $('#dl').onclick = downloadSurah;
+    audio.playbackRate = state.speed;
+  }
+
+  if (state.mode === 'write') initTrace();
+
+  if (state.mode === 'mean') {
+    app.querySelectorAll('.mrow .mw').forEach(el => el.onclick = () => { });
+  }
+}
+
+/* ---------------- ورقة الكلمة ---------------- */
+function showWord(a, wi) {
+  const w = a.w[wi];
+  $('#sheetBody').innerHTML = `
+    <h3>معنى الكلمة</h3>
+    <div class="bigword">${esc(w.t)}</div>
+    <div class="meaning">${w.m ? esc(w.m) : 'اسأل معلّمك عن معناها 🌟'}</div>
+    ${a.taf ? `<div class="note"><b>معنى الآية:</b> ${esc(short(a.taf, 300))}</div>` : ''}
+    <div class="tools" style="margin-top:16px">
+      <button class="bigbtn small" id="hearAyah">🔊 اسمع الآية</button>
+    </div>`;
+  $('#sheet').classList.remove('hidden');
+  const h = $('#hearAyah');
+  if (h) h.onclick = () => { stopAll(); playSingle(a.g); };
+}
+$('#sheetClose').onclick = () => $('#sheet').classList.add('hidden');
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); };
+
+/* ---------------- مشغل الصوت ---------------- */
+let nowIdx = 0;
+let seqToken = 0;
+let playing = false;
+
+function setNow(i) {
+  nowIdx = i;
+  const s = state.surah;
+  const a = s.ayahs[i];
+  const ptxt = $('#ptxt');
+  if (ptxt) {
+    ptxt.textContent = a.text;
+    $('#pmeta').textContent = `الآية ${a.i} من ${s.ayahs.length}`;
+    $('#dots')?.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k <= i));
+  }
+}
+
+function playSingle(globalAyah) {
+  audio.src = audioUrl(globalAyah);
+  audio.playbackRate = state.speed;
+  return audio.play().catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
+}
+
+function playOnce(globalAyah, retried) {
+  return new Promise(resolve => {
+    const done = () => { audio.onended = null; audio.onerror = null; resolve(); };
+    audio.onended = done;
+    audio.onerror = () => {
+      if (!retried) { setTimeout(() => { playOnce(globalAyah, true).then(resolve); }, 400); return; }
+      toast('الصوت غير متاح الآن');
+      done();
+    };
+    audio.src = audioUrl(globalAyah);
+    audio.playbackRate = state.speed;
+    audio.play().catch(() => done());
+    // حماية: لا ننتظر أكثر من 30 ثانية
+    setTimeout(() => { if (audio.onended) done(); }, 30000);
+  });
+}
+
+function waitGap(sec, token) {
+  return new Promise(resolve => {
+    const banner = $('#banner');
+    if (banner) banner.classList.add('on');
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      if (token !== seqToken || Date.now() - t0 > sec * 1000) {
+        clearInterval(tick);
+        if (banner) banner.classList.remove('on');
+        resolve();
+      }
+    }, 100);
+  });
+}
+
+async function runSequence(fromIdx) {
+  const token = ++seqToken;
+  playing = true;
+  const btn = $('#playBtn');
+  if (btn) btn.textContent = '⏸ إيقاف';
+  const s = state.surah;
+  let i = fromIdx;
+  while (i < s.ayahs.length && token === seqToken) {
+    setNow(i);
+    for (let r = 0; r < state.repeat; r++) {
+      if (token !== seqToken) return;
+      await playOnce(s.ayahs[i].g);
+      if (token !== seqToken) return;
+      if (state.mode === 'repeat') {
+        await waitGap(state.gapSec, token);
+        if (token !== seqToken) return;
+      }
+    }
+    prefetch(i + 1);
+    i++;
+  }
+  if (token === seqToken) {
+    playing = false;
+    if (btn) btn.textContent = '▶ ابدأ';
+    finishSurah();
+  }
+}
+
+function prefetch(i) {
+  const s = state.surah;
+  if (!s || i >= s.ayahs.length) return;
+  fetch(audioUrl(s.ayahs[i].g), { mode: 'no-cors' }).catch(() => { });
+}
+
+function togglePlay() {
+  if (playing) { stopAll(); return; }
+  runSequence(nowIdx);
+}
+
+function stopAll() {
+  seqToken++;
+  playing = false;
+  audio.pause();
+  audio.onended = null;
+  audio.onerror = null;
+  const btn = $('#playBtn');
+  if (btn) btn.textContent = '▶ ابدأ';
+  const banner = $('#banner');
+  if (banner) banner.classList.remove('on');
+}
+
+function finishSurah() {
+  const s = state.surah;
+  state.done[s.n] = true;
+  save('done', state.done);
+  $('#sheetBody').innerHTML = `
+    <h3>ما شاء الله! 🎉</h3>
+    <div class="stars">⭐⭐⭐</div>
+    <div class="meaning">أتممت سماع سورة ${esc(s.name)} كاملة.<br>هل تريد تجربتها في الترديد؟</div>
+    <div class="tools" style="margin-top:16px">
+      <button class="bigbtn small green" id="goRepeat">🎤 ترديد</button>
+      <button class="bigbtn small" id="goWrite">✏️ كتابة</button>
+      <button class="bigbtn small grape" id="goHome">🏠 الرئيسية</button>
+    </div>`;
+  $('#sheet').classList.remove('hidden');
+  $('#goRepeat').onclick = () => { $('#sheet').classList.add('hidden'); state.mode = 'repeat'; renderSurah(); };
+  $('#goWrite').onclick = () => { $('#sheet').classList.add('hidden'); state.mode = 'write'; renderSurah(); };
+  $('#goHome').onclick = () => { $('#sheet').classList.add('hidden'); renderHome(); };
+}
+
+/* ---------------- تحميل للسورة ---------------- */
+async function downloadSurah() {
+  const s = state.surah;
+  const btn = $('#dl');
+  if (!('caches' in window)) { toast('التحميل غير مدعوم في هذا المتصفح'); return; }
+  btn.disabled = true;
+  let ok = 0;
+  try {
+    const cache = await caches.open(AUDIO_CACHE);
+    for (let i = 0; i < s.ayahs.length; i++) {
+      const u = audioUrl(s.ayahs[i].g);
+      btn.textContent = `⬇ جارٍ التحميل… ${i + 1}/${s.ayahs.length}`;
+      try {
+        const res = await fetch(u, { mode: 'no-cors' });
+        await cache.put(u, res);
+        ok++;
+      } catch (e) { }
+    }
+    btn.textContent = `✅ محفوظة (${ok} آية)`;
+    toast('تم تحميل السورة، تعمل بدون إنترنت الآن');
+  } catch (e) {
+    btn.textContent = '⬇ تحميل للسورة';
+    toast('تعذّر التحميل');
+  }
+  btn.disabled = false;
+}
+
+/* ---------------- لوح الكتابة ---------------- */
+function initTrace() {
+  const s = state.surah;
+  const wrap = $('#traceWrap');
+  const canvas = $('#trace');
+  const guide = $('#guide');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function sizeCanvas() {
+    const r = wrap.getBoundingClientRect();
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    canvas.style.width = r.width + 'px';
+    canvas.style.height = r.height + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    traceCtx = ctx;
+    clearCanvas();
+  }
+
+  function clearCanvas() {
+    if (!traceCtx) return;
+    traceCtx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function words() {
+    const out = [];
+    s.ayahs.forEach(a => a.w.forEach((w, i) => out.push({ a, w, i })));
+    return out;
+  }
+  const all = words();
+
+  function paint() {
+    const byWord = state.trace.byWord;
+    if (byWord) {
+      const item = all[Math.min(state.trace.wi, all.length - 1)];
+      guide.style.fontSize = 'clamp(96px,26vw,170px)';
+      guide.textContent = item.w.t;
+      $('#traceInfo').textContent = `اكتب كلمة: ${item.w.t}  (${state.trace.wi + 1} من ${all.length})`;
+    } else {
+      guide.style.fontSize = 'clamp(32px,9vw,56px)';
+      const a = s.ayahs[Math.min(state.trace.wi, s.ayahs.length - 1)];
+      guide.textContent = a.text;
+      $('#traceInfo').textContent = `اكتب الآية ${a.i} من ${s.ayahs.length}`;
+    }
+    clearCanvas();
+  }
+
+  // events
+  wrap.querySelectorAll?.('*');
+  app.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => {
+    state.trace.byWord = b.dataset.tm === 'word';
+    state.trace.wi = 0;
+    app.querySelectorAll('[data-tm]').forEach(x => x.classList.toggle('on', x === b));
+    paint();
+  });
+  app.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
+    state.trace.color = b.dataset.color;
+    state.trace.erasing = false;
+    $('#eraser')?.classList.remove('on');
+    app.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('#eraser').onclick = (e) => {
+    state.trace.erasing = !state.trace.erasing;
+    e.currentTarget.classList.toggle('on', state.trace.erasing);
+  };
+  $('#clear').onclick = clearCanvas;
+  $('#prevW').onclick = () => {
+    state.trace.wi = Math.max(0, state.trace.wi - 1);
+    paint();
+  };
+  $('#nextW').onclick = () => {
+    const max = state.trace.byWord ? all.length - 1 : s.ayahs.length - 1;
+    if (state.trace.wi >= max) {
+      state.done[s.n] = true; save('done', state.done);
+      toast('أحسنت! أتممت الكتابة ⭐⭐⭐', 2400);
+      return;
+    }
+    state.trace.wi++;
+    paint();
+  };
+
+  let last = null;
+  const pos = e => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  canvas.onpointerdown = e => {
+    drawing = true;
+    canvas.setPointerCapture(e.pointerId);
+    last = pos(e);
+    stroke(last, last);
+  };
+  canvas.onpointermove = e => {
+    if (!drawing) return;
+    const p = pos(e);
+    stroke(last, p);
+    last = p;
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => { drawing = false; last = null; };
+
+  function stroke(a, b) {
+    if (!traceCtx) return;
+    const ctx = traceCtx;
+    ctx.globalCompositeOperation = state.trace.erasing ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = state.trace.color;
+    ctx.lineWidth = state.trace.erasing ? state.trace.width * 2.2 : state.trace.width;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(() => { sizeCanvas(); paint(); });
+  window.onresize = () => { if (state.mode === 'write') { sizeCanvas(); } };
+}
+
+/* ---------------- إعدادات ---------------- */
+function openSettings() {
+  const dl = window.__installPrompt;
+  $('#sheetBody').innerHTML = `
+    <h3>الإعدادات</h3>
+    <div style="font-weight:800;color:#4a6a86;margin:10px 0 6px">القارئ</div>
+    <div class="tools" style="justify-content:flex-start">
+      ${Object.entries(RECITERS).map(([k, v]) =>
+        `<button class="chip ${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
+    </div>
+    <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
+    <div class="tools" style="justify-content:flex-start">
+      <button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
+    </div>
+    <div class="note">
+      <b>قرآني الصغير</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وكل شيء يعمل على جهازك.<br>
+      نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
+      التلاوة: cdn.islamic.network · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
+      التفسير: «المختصر في تفسير القرآن الكريم».
+    </div>`;
+  $('#sheet').classList.remove('hidden');
+  app.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
+    state.reciter = b.dataset.rec;
+    save('reciter', state.reciter);
+    app.querySelectorAll('[data-rec]').forEach(x => x.classList.toggle('on', x === b));
+    toast('تم تغيير القارئ');
+  });
+  $('#installBtn').onclick = async () => {
+    if (window.__installPrompt) {
+      window.__installPrompt.prompt();
+      const r = await window.__installPrompt.userChoice;
+      if (r.outcome === 'accepted') toast('تم التثبيت، ابحث عن الأيقونة على الشاشة الرئيسية');
+      window.__installPrompt = null;
+    } else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      toast('من سفاري: زر المشاركة ⬆ ثم «إضافة إلى الشاشة الرئيسية»', 5000);
+    } else {
+      toast('من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»', 5000);
+    }
+  };
+}
+
+/* ---------------- تشغيل ---------------- */
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  window.__installPrompt = e;
+});
+
+async function boot() {
+  try {
+    const res = await fetch('data/quran.json', { cache: 'force-cache' });
+    state.data = await res.json();
+  } catch (e) {
+    app.innerHTML = '<p style="text-align:center;padding:40px;font-weight:800">تعذّر تحميل بيانات القرآن. أعد فتح التطبيق.</p>';
+    return;
+  }
+  renderHome();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
+  }
+}
+window.__qk = { audio, state };
+boot();
