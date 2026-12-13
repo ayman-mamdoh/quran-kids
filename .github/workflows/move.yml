@@ -1,0 +1,27 @@
+name: Move app from koki
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy quran-kids files and fix audio
+        run: |
+          git clone --depth 1 https://github.com/ayman-mamdoh/koki.git /tmp/koki
+          cp -a /tmp/koki/quran-kids/. .
+          grep -rl '/koki/quran-kids/' --include='*.html' --include='*.js' --include='*.css' --include='*.webmanifest' . | xargs -r sed -i 's|/koki/quran-kids/|/quran-kids/|g'
+          sed -i "s/{ id: 'alafasy'/{ id: 'ar.alafasy'/; s/{ id: 'husary'/{ id: 'ar.husary'/; s/{ id: 'abdulbasit'/{ id: 'ar.abdulbasitmurattal'/" app.js
+          grep -n "ar.alafasy" app.js
+          grep -n "ar.husary" app.js
+          grep -n "ar.abdulbasitmurattal" app.js
+          find . -path ./.git -prune -o -type f -print | sort
+          rm -rf .github
+          git config user.name "ayman-mamdoh"
+          git config user.email "ayman-mamdoh@users.noreply.github.com"
+          git add -A
+          git commit -m "Add app moved from koki/quran-kids, fix audio edition ids [skip ci]"
+          git push
