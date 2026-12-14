@@ -5,6 +5,7 @@ const RECITERS = {
   abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 }
 };
 const AUDIO_CACHE = 'qk-audio-v1';
+/* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
 
 const state = {
   data: null,
@@ -97,7 +98,8 @@ function renderHome() {
       <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
       <button class="go">تابع ▶</button>
     </div>` : ''}
-  <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
+  ${dlAllBoxHtml()}
+    <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
   <div class="grid">
     ${surahs.map((s, i) => `
       <div class="card c${(i % 5) + 1}" data-surah="${s.n}">
@@ -115,6 +117,7 @@ function renderHome() {
   app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah));
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
+  bindDlAll();
 }
 
 /* ---------------- شاشة السورة ---------------- */
@@ -217,7 +220,7 @@ function playerHTML() {
       ${[0.75, 1, 1.25].map(sp => `<button class="chip ${state.speed === sp ? 'on' : ''}" data-speed="${sp}">${sp}×</button>`).join('')}
     </div>
     <div class="row" style="margin-top:10px">
-      <button class="chip" id="dl">⬇ تحميل للسورة (للاستعمال بدون إنترنت)</button>
+      <button class="chip" id="dl">⬇ تحميل هذه السورة بدون نت</button>
     </div>
     <div class="turnbanner" id="banner"><div><span class="mic">🎤</span>دورك الآن… اقرأ الآية</div></div>
   </div>
@@ -467,7 +470,172 @@ function finishSurah() {
   $('#goHome').onclick = () => { $('#sheet').classList.add('hidden'); renderHome(); };
 }
 
-/* ---------------- تحميل للسورة ---------------- */
+/* ---------------- بدون نت ---------------- */
+/* ---------------- بدون نت: تنزيل كل الصوت ومؤشر الاتصال ---------------- */
+let dlAllRunning = false;
+
+function allAudioUrls() {
+  const urls = [];
+  if (!state.data) return urls;
+  state.data.surahs.forEach(s => s.ayahs.forEach(a => urls.push(audioUrl(a.g))));
+  return urls;
+}
+
+/* يجلب ملفًا صوتيًا ويخزّنه إن لم يكن مخزّنًا؛ يعيد حجمه بالبايت إن عُرف */
+async function cacheAudioUrl(cache, url) {
+  const hit = await cache.match(url, { ignoreVary: true });
+  if (hit) {
+    try { return (await hit.clone().blob()).size; } catch (e) { return 0; }
+  }
+  let res = null;
+  try {
+    res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+  } catch (e) {
+    res = await fetch(url, { mode: 'no-cors' }); // رد معتم يُخزَّن كما هو
+  }
+  let bytes = 0;
+  try { bytes = (await res.clone().blob()).size; } catch (e) { bytes = 0; }
+  await cache.put(url, res);
+  return bytes;
+}
+
+async function cachedAudioCount(urls) {
+  if (!('caches' in window)) return 0;
+  const cache = await caches.open(AUDIO_CACHE);
+  const keys = await cache.keys();
+  const have = {};
+  keys.forEach(k => { have[k.url] = true; });
+  return urls.filter(u => have[u]).length;
+}
+
+function dlAllBoxHtml() {
+  return '<div class="resume" style="text-align:center">' +
+    '<div style="font-weight:900;font-size:1.05rem">📴 اسمع بدون إنترنت</div>' +
+    '<div style="color:#4a6a86;font-weight:700;margin:4px 0 10px">نزّل صوت القارئ المختار لكل السور مرة واحدة، وبعدها يعمل التطبيق كاملًا بدون نت.</div>' +
+    '<button class="bigbtn" id="dlAll" style="margin:0">⬇️ تنزيل للاستخدام بدون نت</button>' +
+    '<div id="dlAllStatus" style="font-weight:800;color:#4a6a86;margin-top:8px"></div></div>';
+}
+
+function setDlAllUi(text, disabled) {
+  ['dlAll', 'dlAllSettings'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) { if (text) b.textContent = text; b.disabled = !!disabled; b.style.opacity = disabled ? '.65' : '1'; }
+  });
+}
+
+function setDlAllStatus(text) {
+  ['dlAllStatus', 'dlAllSettingsStatus'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  });
+}
+
+async function refreshDlAllStatus() {
+  if (dlAllRunning || !state.data) return;
+  const urls = allAudioUrls();
+  const have = await cachedAudioCount(urls);
+  const name = RECITERS[state.reciter].name;
+  if (urls.length && have >= urls.length) {
+    setDlAllUi('✅ جاهز للاستخدام بدون نت', false);
+    setDlAllStatus('كل الآيات (' + urls.length + '/' + urls.length + ') بصوت ' + name + ' منزّلة على هذا الجهاز 🎉');
+  } else if (have > 0) {
+    setDlAllUi('⬇️ تنزيل للاستخدام بدون نت', false);
+    setDlAllStatus('المنزّل الآن: ' + have + '/' + urls.length + ' آية بصوت ' + name + ' — اضغط الزر لإكمال الباقي');
+  } else {
+    setDlAllUi('⬇️ تنزيل للاستخدام بدون نت', false);
+    setDlAllStatus(urls.length + ' آية بصوت ' + name + ' (حوالي 20 ميجابايت)');
+  }
+}
+
+function bindDlAll() {
+  ['dlAll', 'dlAllSettings'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.onclick = downloadAllAudio;
+  });
+  refreshDlAllStatus();
+}
+
+/* ينزّل كل آيات القارئ المختار (الفاتحة + جزء عمّ) مع نسبة التقدم */
+async function downloadAllAudio() {
+  if (dlAllRunning) return;
+  if (!('caches' in window)) { toast('المتصفح لا يدعم التخزين بدون نت'); return; }
+  if (!navigator.onLine) { toast('📴 لا يوجد إنترنت الآن — اتصل ثم حاول'); return; }
+  const urls = allAudioUrls();
+  if (!urls.length) return;
+  const reciterKey = state.reciter;
+  const name = RECITERS[reciterKey].name;
+  dlAllRunning = true;
+  setDlAllUi('⏳ جارٍ التنزيل… 0%', true);
+  setDlAllStatus('تنزيل صوت ' + name + ': 0/' + urls.length + ' آية (0%)');
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* اختياري */ }
+  const cache = await caches.open(AUDIO_CACHE);
+  let done = 0, bytes = 0;
+  let failed = [];
+  const queue = urls.slice();
+  async function worker() {
+    while (queue.length) {
+      const url = queue.shift();
+      try { bytes += await cacheAudioUrl(cache, url); } catch (e) { failed.push(url); }
+      done++;
+      const pct = Math.round(done / urls.length * 100);
+      setDlAllUi('⏳ جارٍ التنزيل… ' + pct + '%', true);
+      setDlAllStatus('تنزيل صوت ' + name + ': ' + done + '/' + urls.length + ' آية (' + pct + '%)' + (bytes ? ' — ' + (bytes / 1048576).toFixed(1) + ' ميجابايت' : ''));
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  if (failed.length && navigator.onLine) { // إعادة محاولة واحدة لما فشل
+    const retry = failed; failed = [];
+    for (const url of retry) {
+      try { bytes += await cacheAudioUrl(cache, url); } catch (e) { failed.push(url); }
+    }
+  }
+  dlAllRunning = false;
+  const have = await cachedAudioCount(urls);
+  if (have >= urls.length) {
+    save('audioDl.' + reciterKey, Date.now());
+    setDlAllUi('✅ جاهز للاستخدام بدون نت', false);
+    setDlAllStatus('تم! كل الآيات (' + have + '/' + urls.length + ') بصوت ' + name + ' منزّلة' + (bytes ? ' (' + (bytes / 1048576).toFixed(1) + ' ميجابايت)' : '') + ' — جرّب إيقاف النت 🎉');
+    toast('✅ صار التطبيق يعمل بدون نت');
+  } else {
+    setDlAllUi('⬇️ إكمال التنزيل للاستخدام بدون نت', false);
+    setDlAllStatus('توقف التنزيل عند ' + have + '/' + urls.length + ' آية' + (failed.length ? ' (فشل ' + failed.length + ')' : '') + ' — تحقق من النت واضغط الزر للإكمال');
+    toast('⚠️ لم يكتمل التنزيل — اضغط الزر للإكمال');
+  }
+}
+
+/* مؤشر صغير يظهر عند انقطاع النت */
+function initOfflineBadge() {
+  const badge = document.createElement('div');
+  badge.id = 'offlineBadge';
+  badge.textContent = '📴 بدون نت — التطبيق يعمل من الجهاز';
+  badge.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top, 0px) + 8px);right:50%;transform:translateX(50%);z-index:60;background:#37474f;color:#fff;font-weight:800;font-size:.85rem;padding:6px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;pointer-events:none;white-space:nowrap';
+  document.body.appendChild(badge);
+  function sync() { badge.style.display = navigator.onLine ? 'none' : 'block'; }
+  window.addEventListener('online', () => { sync(); toast('🌐 عاد الإنترنت'); });
+  window.addEventListener('offline', () => { sync(); toast('📴 انقطع النت — نكمل من الجهاز'); });
+  sync();
+}
+
+/* تسجيل عامل الخدمة مبكرًا + إعادة تحميل واحدة عند وصول تحديث */
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return; // أول تثبيت لا يحتاج إعادة تحميل
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(reg => { reg.update().catch(() => {}); })
+    .catch(() => {});
+}
+
+initOfflineBadge();
+registerServiceWorker();
+
+/* ---------------- تحميل السورة الحالية ---------------- */
 async function downloadSurah() {
   const s = state.surah;
   const btn = $('#dl');
@@ -478,17 +646,17 @@ async function downloadSurah() {
     const cache = await caches.open(AUDIO_CACHE);
     for (let i = 0; i < s.ayahs.length; i++) {
       const u = audioUrl(s.ayahs[i].g);
-      btn.textContent = `⬇ جارٍ التحميل… ${i + 1}/${s.ayahs.length}`;
+      btn.textContent = '⬇ جارٍ التحميل… ' + Math.round((i + 1) / s.ayahs.length * 100) + '% (' + (i + 1) + '/' + s.ayahs.length + ')';
       try {
-        const res = await fetch(u, { mode: 'no-cors' });
-        await cache.put(u, res);
+        await cacheAudioUrl(cache, u);
+        /* خُزّنت داخل cacheAudioUrl */
         ok++;
       } catch (e) { }
     }
     btn.textContent = `✅ محفوظة (${ok} آية)`;
-    toast('تم تحميل السورة، تعمل بدون إنترنت الآن');
+    toast(ok === s.ayahs.length ? 'تم تحميل السورة، تعمل بدون إنترنت الآن ✅' : 'حُمّلت ' + ok + ' من ' + s.ayahs.length + ' آية — حاول مرة أخرى لإكمال الباقي'); refreshDlAllStatus();
   } catch (e) {
-    btn.textContent = '⬇ تحميل للسورة';
+    btn.textContent = '⬇ تحميل هذه السورة بدون نت';
     toast('تعذّر التحميل');
   }
   btn.disabled = false;
@@ -625,7 +793,9 @@ function openSettings() {
     </div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
     <div class="tools" style="justify-content:flex-start">
-      <button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
+      <button class="bigbtn small" id="dlAllSettings">⬇️ تنزيل للاستخدام بدون نت</button></div>
+    <div id="dlAllSettingsStatus" style="font-weight:800;color:#4a6a86;margin-top:6px"></div>
+    <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
     </div>
     <div class="note">
       <b>قرآني الصغير</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وكل شيء يعمل على جهازك.<br>
@@ -634,12 +804,13 @@ function openSettings() {
       التفسير: «المختصر في تفسير القرآن الكريم».
     </div>`;
   $('#sheet').classList.remove('hidden');
-  app.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
     state.reciter = b.dataset.rec;
     save('reciter', state.reciter);
-    app.querySelectorAll('[data-rec]').forEach(x => x.classList.toggle('on', x === b));
-    toast('تم تغيير القارئ');
+    document.querySelectorAll('[data-rec]').forEach(x => x.classList.toggle('on', x === b));
+    toast('تم تغيير القارئ'); refreshDlAllStatus();
   });
+  bindDlAll();
   $('#installBtn').onclick = async () => {
     if (window.__installPrompt) {
       window.__installPrompt.prompt();
