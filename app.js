@@ -510,10 +510,10 @@ async function cachedAudioCount(urls) {
 }
 
 function dlAllBoxHtml() {
-  return '<div class="resume" style="text-align:center">' +
+  return '<div class="resume" style="display:block;text-align:center">' +
     '<div style="font-weight:900;font-size:1.05rem">📴 اسمع بدون إنترنت</div>' +
     '<div style="color:#4a6a86;font-weight:700;margin:4px 0 10px">نزّل صوت القارئ المختار لكل السور مرة واحدة، وبعدها يعمل التطبيق كاملًا بدون نت.</div>' +
-    '<button class="bigbtn" id="dlAll" style="margin:0">⬇️ تنزيل للاستخدام بدون نت</button>' +
+    '<button class="bigbtn" id="dlAll" style="margin:0;width:100%">⬇️ تنزيل للاستخدام بدون نت</button>' +
     '<div id="dlAllStatus" style="font-weight:800;color:#4a6a86;margin-top:8px"></div></div>';
 }
 
