@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v7';
+const SHELL = 'qk-shell-v8';
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const CORE = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'favicon.svg',
@@ -102,9 +102,18 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
-    if (hit) return hit; // الكاش أولًا: يفتح التطبيق فورًا وبدون نت
+    const network = fetch(req).then(async res => {
+      if (res && res.status === 200) {
+        try { await cache.put(req, res.clone()); } catch (err) { /* تجاهل */ }
+      }
+      return res;
+    });
+    if (hit) { // الكاش أولًا لفتح فوري وبدون نت، والتحديث في الخلفية للزيارة القادمة
+      e.waitUntil(network.catch(() => {}));
+      return hit;
+    } // الكاش أولًا: يفتح التطبيق فورًا وبدون نت
     try {
-      const res = await fetch(req);
+      const res = await network;
       if (res && res.status === 200) {
         try { await cache.put(req, res.clone()); } catch (err) { /* تجاهل */ }
       }
