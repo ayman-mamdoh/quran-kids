@@ -102,7 +102,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
-    const network = fetch(req).then(async res => {
+    const network = fetch(req, { cache: 'no-cache' }).then(async res => {
       if (res && res.status === 200) {
         try { await cache.put(req, res.clone()); } catch (err) { /* تجاهل */ }
       }
