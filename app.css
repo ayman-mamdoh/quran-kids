@@ -247,4 +247,4 @@ body::before{
 
 .foot{text-align:center;font-size:12px;color:#7d97ad;margin:22px 0 0;line-height:1.9;font-weight:600}
 .hint{font-size:13px;color:var(--ink-soft);font-weight:700;text-align:center;margin:6px 0 12px}
-.stars{font-size:22px;letter-spacing:2px;text-align:center;margin-top:8px}
+.stars{font-size:22px;letter-spacing:2px;text-align:center;margin-top:8px} .sect-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px} .sect-tab{border:3px solid #fff;background:#fff;border-radius:18px;padding:10px 6px;font-family:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(27,53,80,.10);color:var(--ink-soft)} .sect-tab.on{background:var(--sun);color:#6b4c00;box-shadow:0 4px 0 var(--sun-d)} .sect-tab:active{transform:translateY(2px);box-shadow:none} .sect-tab:disabled{opacity:.65} .sect-tab-title{display:block;font-weight:900;font-size:16px;line-height:1.35} .sect-tab-meta{display:block;font-weight:700;font-size:12px;margin-top:3px;line-height:1.5} @media (max-width:430px){.sect-tab-title{font-size:14px}.sect-tab-meta{font-size:11px}}
