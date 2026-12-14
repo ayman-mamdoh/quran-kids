@@ -4,11 +4,11 @@ const RECITERS = {
   husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
   abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 }
 };
-const AUDIO_CACHE = 'qk-audio-v1';
+const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAudio();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
 /* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
 
 const state = {
-  data: null,
+  data: null, dataBySection: {}, section: localStorage.getItem('qk.section') || 'amma',
   surah: null,
   mode: 'read',
   reciter: localStorage.getItem('qk.reciter') || 'alafasy',
@@ -91,7 +91,7 @@ function renderHome() {
     ${MASCOT}
     <div>
       <h1>قرآني الصغير</h1>
-      <p>نتعلّم ونحفظ جزء عمّ بإذن الله</p>
+      <p>نتعلّم ونحفظ القرآن بإذن الله</p>
     </div>
   </div>
   ${last ? `<div class="resume" id="resume">
@@ -114,7 +114,7 @@ function renderHome() {
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
     التلاوة: cdn.islamic.network · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر في تفسير القرآن الكريم
   </p>`;
-  app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah));
+  app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
   bindDlAll();
@@ -474,10 +474,10 @@ function finishSurah() {
 /* ---------------- بدون نت: تنزيل كل الصوت ومؤشر الاتصال ---------------- */
 let dlAllRunning = false;
 
-function allAudioUrls() {
+function allAudioUrls(data) { data = data || state.data;
   const urls = [];
-  if (!state.data) return urls;
-  state.data.surahs.forEach(s => s.ayahs.forEach(a => urls.push(audioUrl(a.g))));
+  if (!data) return urls;
+  data.surahs.forEach(s => s.ayahs.forEach(a => urls.push(audioUrl(a.g))));
   return urls;
 }
 
@@ -513,11 +513,11 @@ function dlAllBoxHtml() {
   return '<div class="resume" style="display:block;text-align:center">' +
     '<div style="font-weight:900;font-size:1.05rem">📴 اسمع بدون إنترنت</div>' +
     '<div style="color:#4a6a86;font-weight:700;margin:4px 0 10px">نزّل صوت القارئ المختار لكل السور مرة واحدة، وبعدها يعمل التطبيق كاملًا بدون نت.</div>' +
-    '<button class="bigbtn" id="dlAll" style="margin:0;width:100%">⬇️ تنزيل للاستخدام بدون نت</button>' +
+    SECTIONS.map(function(sec){return '<button class="bigbtn dl-sect" data-dl-section="'+sec.id+'" style="margin:6px 0 0;width:100%">⬇️ تنزيل '+sec.title+' ('+sec.ayahs+' آية)</button>';}).join('') +
     '<div id="dlAllStatus" style="font-weight:800;color:#4a6a86;margin-top:8px"></div></div>';
 }
 
-function setDlAllUi(text, disabled) {
+function setDlAllUi(text, disabled) { document.querySelectorAll('[data-dl-section]').forEach(function(b){ b.disabled = !!disabled; b.style.opacity = disabled ? '.65' : '1'; });
   ['dlAll', 'dlAllSettings'].forEach(id => {
     const b = document.getElementById(id);
     if (b) { if (text) b.textContent = text; b.disabled = !!disabled; b.style.opacity = disabled ? '.65' : '1'; }
@@ -533,7 +533,7 @@ function setDlAllStatus(text) {
 
 async function refreshDlAllStatus() {
   if (dlAllRunning || !state.data) return;
-  const urls = allAudioUrls();
+  const urls = allAudioUrls(typeof dlData !== 'undefined' ? dlData : state.data);
   const have = await cachedAudioCount(urls);
   const name = RECITERS[state.reciter].name;
   if (urls.length && have >= urls.length) {
@@ -551,17 +551,17 @@ async function refreshDlAllStatus() {
 function bindDlAll() {
   ['dlAll', 'dlAllSettings'].forEach(id => {
     const b = document.getElementById(id);
-    if (b) b.onclick = downloadAllAudio;
+    if (b) { if (b.id === 'dlAllSettings') b.textContent = '⬇️ تنزيل ' + sectionById(state.section).title + ' للاستخدام بدون نت'; b.onclick = function(){ downloadAllAudio(state.section); }; } document.querySelectorAll('[data-dl-section]').forEach(function(x){ x.onclick = function(){ downloadAllAudio(x.dataset.dlSection); }; });
   });
   refreshDlAllStatus();
 }
 
 /* ينزّل كل آيات القارئ المختار (الفاتحة + جزء عمّ) مع نسبة التقدم */
-async function downloadAllAudio() {
+async function downloadAllAudio(sectionId) { var dlSec = sectionById(sectionId || state.section); var dlData = state.dataBySection[dlSec.id]; if (!dlData) { try { var rr = await fetch(dlSec.file, { cache: 'force-cache' }); dlData = await rr.json(); state.dataBySection[dlSec.id] = dlData; } catch (e) { toast('تعذّر تحميل بيانات هذا الباب، تحقق من الاتصال'); return; } }
   if (dlAllRunning) return;
   if (!('caches' in window)) { toast('المتصفح لا يدعم التخزين بدون نت'); return; }
   if (!navigator.onLine) { toast('📴 لا يوجد إنترنت الآن — اتصل ثم حاول'); return; }
-  const urls = allAudioUrls();
+  const urls = allAudioUrls(typeof dlData !== 'undefined' ? dlData : state.data);
   if (!urls.length) return;
   const reciterKey = state.reciter;
   const name = RECITERS[reciterKey].name;
@@ -580,7 +580,7 @@ async function downloadAllAudio() {
       done++;
       const pct = Math.round(done / urls.length * 100);
       setDlAllUi('⏳ جارٍ التنزيل… ' + pct + '%', true);
-      setDlAllStatus('تنزيل صوت ' + name + ': ' + done + '/' + urls.length + ' آية (' + pct + '%)' + (bytes ? ' — ' + (bytes / 1048576).toFixed(1) + ' ميجابايت' : ''));
+      setDlAllStatus('تنزيل ' + dlSec.title + ' بصوت ' + name + ': ' + done + '/' + urls.length + ' آية (' + pct + '%)' + (bytes ? ' — ' + (bytes / 1048576).toFixed(1) + ' ميجابايت' : ''));
     }
   }
   await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
@@ -833,8 +833,8 @@ window.addEventListener('beforeinstallprompt', e => {
 
 async function boot() {
   try {
-    const res = await fetch('data/quran.json', { cache: 'force-cache' });
-    state.data = await res.json();
+    await loadSection(state.section); const res = null;
+    /* data loaded by loadSection */
   } catch (e) {
     app.innerHTML = '<p style="text-align:center;padding:40px;font-weight:800">تعذّر تحميل بيانات القرآن. أعد فتح التطبيق.</p>';
     return;
