@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-14T08:35:25.512Z",
+  "generatedAt": "2026-12-14T08:39:27.837Z",
   "sources": {
     "text": "api.quranpedia.net/v1/mushafs/1 (Hafs Uthmani)",
     "meanings": "quranenc.com arabic_seraj (Al-Siraj fi bayan gharib al-Quran)",
-    "tafsir": "spa5k/tafsir_api ar-tafsir-al-mukhtasar (Al-Mukhtasar fi al-tafsir)"
+    "tafsir": "quranenc.com arabic_mokhtasar (Al-Mukhtasar fi al-tafsir), fallback spa5k/tafsir_api"
   },
   "existing": {
     "surahs": 38,
@@ -515,5 +515,8 @@
     "77:48",
     "77:49"
   ],
-  "meaningAlignment": "636/663"
+  "meaningAlignment": "636/663",
+  "unmatchedCount": 27,
+  "emptyTafsirCount": 0,
+  "ayahsWithoutMeaningsCount": 181
 }
