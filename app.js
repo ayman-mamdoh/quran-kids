@@ -2,9 +2,10 @@
 const RECITERS = {
   alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
   husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
-  abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 }
+  abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 },
+  minshawi:  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', q: 128 }
 };
-const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAll();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
+const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137},{id:'rest',title:'باب باقي القرآن',short:'باقي القرآن',file:'data/rest.json',surahs:56,ayahs:5097,lite:true}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';if(n>=2&&n<=57)return 'rest';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAll();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
 /* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
 
 const state = {
@@ -80,6 +81,8 @@ const SURAH_ICON = {
   108: 'flower', 109: 'moon', 110: 'star', 111: 'heart', 112: 'star', 113: 'lantern', 114: 'moon'
 };
 function iconFor(n) { return ICONS[SURAH_ICON[n] || 'star']; }
+function isLite() { return !!sectionById(state.section).lite; }
+function ayahWords(a) { return a.w || a.text.split(/\s+/).filter(t => t.replace(/[^\u0621-\u064A]/g, '').length > 0).map(t => ({ t: t.replace(/\u0640/g, '').replace(/[\u06D6-\u06DC]/g, ''), m: '' })); }
 
 /* ---------------- الصفحة الرئيسية ---------------- */
 function renderHome() {
@@ -132,6 +135,7 @@ const MODES = [
 function openSurah(n, mode) {
   state.surah = state.data.surahs.find(s => s.n === n);
   state.mode = mode || state.mode || 'read';
+  if (isLite() && !['read','listen','mean'].includes(state.mode)) state.mode = 'read';
   state.trace.wi = 0;
   state.last = n; save('last', n);
   stopAll();
@@ -148,8 +152,8 @@ function renderSurah() {
     <button class="iconbtn" id="settings" aria-label="إعدادات">⚙️</button>
   </div>
   <div class="tabs">
-    ${MODES.map(m => `<button class="tab ${state.mode === m.id ? 'on' : ''}" data-mode="${m.id}">
-      <span class="ti">${m.ic}</span><span>${m.label}</span></button>`).join('')}
+    ${MODES.filter(m => !isLite() || ['read','listen','mean'].includes(m.id)).map(m => `<button class="tab ${state.mode === m.id ? 'on' : ''}" data-mode="${m.id}">
+      <span class="ti">${m.ic}</span><span>${isLite() && m.id === 'mean' ? 'تفسير' : m.label}</span></button>`).join('')}
   </div>
   <div id="pane"></div>`;
   $('#back').onclick = () => { stopAll(); renderHome(); window.scrollTo({ top: 0 }); };
@@ -187,10 +191,10 @@ function readHTML() {
         <span class="badge">${a.i}</span>
         <button class="play" data-play="${a.i}">🔊 استمع</button>
       </div>
-      <div class="txt">${a.w.map((w, i) =>
+      <div class="txt">${ayahWords(a).map((w, i) =>
         `<span class="word" data-w="${i}" data-ayah="${a.i}">${esc(w.t)}</span>`).join(' ')}</div>
     </div>`).join('') +
-    `<p class="hint">اضغط على أي كلمة لتعرف معناها 💡</p>`;
+    `<p class="hint">${isLite() ? 'اضغط على أي كلمة لترى تفسير الآية 💡' : 'اضغط على أي كلمة لتعرف معناها 💡'}</p>`;
 }
 
 /* ---------- سماع / ترديد ---------- */
@@ -257,7 +261,7 @@ function meanHTML() {
   return basmalaHTML() + s.ayahs.map(a => {
     // اجمع الكلمات التي لها نفس المعنى (مثل: بسم الله)
     const groups = [];
-    a.w.forEach(w => {
+    ayahWords(a).forEach(w => {
       if (!w.m) return;
       const last = groups[groups.length - 1];
       if (last && last.m === w.m) last.t.push(w.t);
@@ -329,11 +333,11 @@ function bindPane() {
 
 /* ---------------- ورقة الكلمة ---------------- */
 function showWord(a, wi) {
-  const w = a.w[wi];
+  const w = ayahWords(a)[wi];
   $('#sheetBody').innerHTML = `
-    <h3>معنى الكلمة</h3>
+    <h3>${isLite() ? 'تفسير الآية' : 'معنى الكلمة'}</h3>
     <div class="bigword">${esc(w.t)}</div>
-    <div class="meaning">${w.m ? esc(w.m) : 'اسأل معلّمك عن معناها 🌟'}</div>
+    <div class="meaning">${w.m ? esc(w.m) : (isLite() ? '' : 'اسأل معلّمك عن معناها 🌟')}</div>
     ${a.taf ? `<div class="note"><b>معنى الآية:</b> ${esc(short(a.taf, 300))}</div>` : ''}
     <div class="tools" style="margin-top:16px">
       <button class="bigbtn small" id="hearAyah">🔊 اسمع الآية</button>

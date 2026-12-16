@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v9';
+const SHELL = 'qk-shell-v10';
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const CORE = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'favicon.svg',
