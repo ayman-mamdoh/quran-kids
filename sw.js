@@ -1,10 +1,11 @@
-/* قرآني الصغير — العمل بدون إنترنت
+/* تعليم القرآن — العمل بدون إنترنت
    - هيكل التطبيق + البيانات + الخطوط + الأيقونات: تُخزَّن عند التثبيت وتُقدَّم من الكاش أولًا.
    - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v10';
+const SHELL = 'qk-shell-v11';
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
+const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
 const CORE = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'favicon.svg',
   'data/quran.json', 'data/tabarak.json', 'data/qadsamia.json', 'fonts/amiri-quran.ttf', 'fonts/baloo-ar.woff2',
@@ -25,7 +26,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== SHELL && k !== AUDIO).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== SHELL && k !== AUDIO && k !== TAFSIR).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });

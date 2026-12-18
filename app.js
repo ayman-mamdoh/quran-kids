@@ -1,4 +1,4 @@
-/* ============ قرآني الصغير ============ */
+/* ============ تعليم القرآن ============ */
 const RECITERS = {
   alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
   husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
@@ -93,8 +93,8 @@ function renderHome() {
   <div class="hero">
     ${MASCOT}
     <div>
-      <h1>قرآني الصغير</h1>
-      <p>نتعلّم ونحفظ القرآن بإذن الله</p>
+      <h1>تعليم القرآن</h1>
+      <p>قراءة وتلاوة وحفظ وتفسير بإذن الله</p>
     </div>
   </div>
   ${last ? `<div class="resume" id="resume">
@@ -115,7 +115,7 @@ function renderHome() {
   </div>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
-    التلاوة: cdn.islamic.network · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر في تفسير القرآن الكريم
+    التلاوة: cdn.islamic.network · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
   </p>`;
   app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
   const r = $('#resume');
@@ -190,11 +190,12 @@ function readHTML() {
       <div class="head">
         <span class="badge">${a.i}</span>
         <button class="play" data-play="${a.i}">🔊 استمع</button>
+        <button class="play tafbtn" data-tafsir="${a.i}">📚 التفسير</button>
       </div>
       <div class="txt">${ayahWords(a).map((w, i) =>
         `<span class="word" data-w="${i}" data-ayah="${a.i}">${esc(w.t)}</span>`).join(' ')}</div>
     </div>`).join('') +
-    `<p class="hint">${isLite() ? 'اضغط على أي كلمة لترى تفسير الآية 💡' : 'اضغط على أي كلمة لتعرف معناها 💡'}</p>`;
+    `<p class="hint">اضغط «التفسير» أسفل أي آية، أو اضغط أي كلمة لمعناها 💡</p>`;
 }
 
 /* ---------- سماع / ترديد ---------- */
@@ -225,6 +226,7 @@ function playerHTML() {
     </div>
     <div class="row" style="margin-top:10px">
       <button class="chip" id="dl">⬇ تحميل هذه السورة بدون نت</button>
+      <button class="chip" id="playerTafsir">📚 تفسير الآية</button>
     </div>
     <div class="turnbanner" id="banner"><div><span class="mic">🎤</span>دورك الآن… اقرأ الآية</div></div>
   </div>
@@ -268,7 +270,7 @@ function meanHTML() {
       else groups.push({ m: w.m, t: [w.t] });
     });
     return `
-    <div class="mgroup">الآية ${a.i}</div>
+    <div class="mgroup">الآية ${a.i} <button class="play tafbtn" data-tafsir="${a.i}">📚 التفسير والترجمة</button></div>
     ${groups.map(g => `
       <div class="mrow">
         <div class="mw">${g.t.map(esc).join(' ')}</div>
@@ -292,6 +294,9 @@ function bindPane() {
       w.classList.add('sel');
       const a = s.ayahs.find(x => x.i === +w.dataset.ayah);
       showWord(a, +w.dataset.w);
+    });
+    app.querySelectorAll('[data-tafsir]').forEach(b => b.onclick = () => {
+      openTafsir(s.ayahs.find(x => x.i === +b.dataset.tafsir));
     });
     app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
       const a = s.ayahs.find(x => x.i === +b.dataset.play);
@@ -321,13 +326,16 @@ function bindPane() {
     $('#prev').onclick = () => { stopAll(); setNow(Math.max(0, nowIdx - 1)); };
     $('#next').onclick = () => { stopAll(); setNow(Math.min(s.ayahs.length - 1, nowIdx + 1)); };
     $('#dl').onclick = downloadSurah;
+    $('#playerTafsir').onclick = () => openTafsir(s.ayahs[nowIdx]);
     audio.playbackRate = state.speed;
   }
 
   if (state.mode === 'write') initTrace();
 
   if (state.mode === 'mean') {
-    app.querySelectorAll('.mrow .mw').forEach(el => el.onclick = () => { });
+    app.querySelectorAll('[data-tafsir]').forEach(b => b.onclick = () => {
+      openTafsir(s.ayahs.find(x => x.i === +b.dataset.tafsir));
+    });
   }
 }
 
@@ -338,16 +346,129 @@ function showWord(a, wi) {
     <h3>${isLite() ? 'تفسير الآية' : 'معنى الكلمة'}</h3>
     <div class="bigword">${esc(w.t)}</div>
     <div class="meaning">${w.m ? esc(w.m) : (isLite() ? '' : 'اسأل معلّمك عن معناها 🌟')}</div>
-    ${a.taf ? `<div class="note"><b>معنى الآية:</b> ${esc(short(a.taf, 300))}</div>` : ''}
+    ${a.taf ? `<div class="note"><b>معنى الآية (المختصر):</b> ${esc(a.taf)}</div>` : ''}
     <div class="tools" style="margin-top:16px">
       <button class="bigbtn small" id="hearAyah">🔊 اسمع الآية</button>
+      <button class="bigbtn small green" id="wordTafsir">📚 التفسير والترجمة</button>
     </div>`;
   $('#sheet').classList.remove('hidden');
   const h = $('#hearAyah');
   if (h) h.onclick = () => { stopAll(); playSingle(a.g); };
+  const wt = $('#wordTafsir');
+  if (wt) wt.onclick = () => { $('#sheet').classList.add('hidden'); openTafsir(a); };
 }
 $('#sheetClose').onclick = () => $('#sheet').classList.add('hidden');
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); };
+
+
+/* ---------------- لوحة التفسير (النصف التحتاني) ---------------- */
+const TAFSIR_SOURCES = [
+  { id: 'mukhtasar', label: 'المختصر', local: true },
+  { id: 'muyassar', label: 'الميسر', qid: 16 },
+  { id: 'saadi', label: 'السعدي', qid: 91 },
+  { id: 'ibnkathir', label: 'ابن كثير', qid: 14 },
+  { id: 'qurtubi', label: 'القرطبي', qid: 90 },
+  { id: 'tabari', label: 'الطبري', qid: 15 },
+  { id: 'baghawi', label: 'البغوي', qid: 94 },
+  { id: 'wasit', label: 'الوسيط', qid: 93 },
+  { id: 'sahih', label: 'English', en: true }
+];
+const TAFSIR_CACHE = 'qk-tafsir-v1';
+let tafsirAyah = null;
+let tafsirSource = localStorage.getItem('qk.tafsir') || 'mukhtasar';
+if (!TAFSIR_SOURCES.some(x => x.id === tafsirSource)) tafsirSource = 'mukhtasar';
+let tafsirToken = 0;
+
+function sanitizeTafsir(html) {
+  const doc = new DOMParser().parseFromString(html || '', 'text/html');
+  const ok = new Set(['P','SPAN','B','STRONG','I','EM','BR','UL','OL','LI','H3','H4','BLOCKQUOTE','SUP','SUB']);
+  (function walk(node) {
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 1) {
+        if (['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','LINK','META'].includes(ch.tagName)) { ch.remove(); return; }
+        walk(ch);
+        if (!ok.has(ch.tagName)) { ch.replaceWith(...ch.childNodes); return; }
+        [...ch.attributes].forEach(at => ch.removeAttribute(at.name));
+      } else if (ch.nodeType !== 3) ch.remove();
+    });
+  })(doc.body);
+  return doc.body.innerHTML;
+}
+
+async function fetchCachedJson(url) {
+  let cache = null;
+  try { cache = await caches.open(TAFSIR_CACHE); } catch (e) { /* بدون كاش */ }
+  if (cache) {
+    const hit = await cache.match(url);
+    if (hit) return hit.json();
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (cache) { try { await cache.put(url, r.clone()); } catch (e) { /* مساحة */ } }
+  return r.json();
+}
+
+function openTafsir(a) {
+  if (!a || !state.surah) return;
+  tafsirAyah = a;
+  const panel = $('#tafsirPanel');
+  panel.classList.remove('hidden');
+  document.body.classList.add('tafsir-open');
+  const card = app.querySelector(`.ayah[data-ayah="${a.i}"]`);
+  if (card) setTimeout(() => card.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+  renderTafsir();
+}
+function closeTafsir() {
+  $('#tafsirPanel').classList.add('hidden');
+  document.body.classList.remove('tafsir-open');
+  tafsirToken++;
+}
+$('#tafsirClose').onclick = closeTafsir;
+
+async function renderTafsir() {
+  const a = tafsirAyah, s = state.surah;
+  if (!a || !s) return;
+  const src = TAFSIR_SOURCES.find(x => x.id === tafsirSource) || TAFSIR_SOURCES[0];
+  $('#tafsirTitle').textContent = `سورة ${s.name} — الآية ${a.i}`;
+  $('#tafsirSources').innerHTML = TAFSIR_SOURCES.map(x =>
+    `<button class="taf-src ${x.id === src.id ? 'on' : ''}" data-src="${x.id}" role="tab" aria-selected="${x.id === src.id}">${x.label}</button>`).join('');
+  $('#tafsirSources').querySelectorAll('[data-src]').forEach(b => b.onclick = () => {
+    tafsirSource = b.dataset.src;
+    try { localStorage.setItem('qk.tafsir', tafsirSource); } catch (e) { }
+    renderTafsir();
+  });
+  const body = $('#tafsirBody');
+  const token = ++tafsirToken;
+  const ref = `${s.n}:${a.i}`;
+  body.dir = src.en ? 'ltr' : 'rtl';
+  body.classList.toggle('en', !!src.en);
+  if (src.local) {
+    body.innerHTML = a.taf
+      ? `<div class="taf-src-name">المختصر في تفسير القرآن الكريم</div><p>${esc(a.taf)}</p>`
+      : '<p>لا يوجد تفسير مختصر محفوظ لهذه الآية، اختر تفسيرًا آخر من الأعلى.</p>';
+    body.scrollTop = 0;
+    return;
+  }
+  body.innerHTML = '<p class="taf-loading">جارٍ تحميل التفسير…</p>';
+  try {
+    let html, credit;
+    if (src.en) {
+      const j = await fetchCachedJson(`https://api.alquran.cloud/v1/ayah/${ref}/en.sahih`);
+      html = `<p>${esc(j.data.text)}</p>`;
+      credit = 'Sahih International — AlQuran Cloud';
+    } else {
+      const j = await fetchCachedJson(`https://api.quran.com/api/v4/tafsirs/${src.qid}/by_ayah/${ref}`);
+      html = sanitizeTafsir(j.tafsir.text);
+      credit = `${src.label} — Quran.com`;
+    }
+    if (token !== tafsirToken) return;
+    body.innerHTML = `<div class="taf-src-name">${esc(credit)}</div>` + html;
+  } catch (e) {
+    if (token !== tafsirToken) return;
+    body.innerHTML = '<p>تعذّر تحميل هذا التفسير الآن. تحقق من الاتصال ثم أعد المحاولة، أو اختر «المختصر» فهو يعمل بدون نت.</p>';
+  }
+  body.scrollTop = 0;
+}
 
 /* ---------------- مشغل الصوت ---------------- */
 let nowIdx = 0;
@@ -802,10 +923,10 @@ function openSettings() {
     <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
     </div>
     <div class="note">
-      <b>قرآني الصغير</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وكل شيء يعمل على جهازك.<br>
+      <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
       التلاوة: cdn.islamic.network · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
-      التفسير: «المختصر في تفسير القرآن الكريم».
+      التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. تُحفظ الآيات التي تفتحها للعمل بدون نت.
     </div>`;
   $('#sheet').classList.remove('hidden');
   document.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {

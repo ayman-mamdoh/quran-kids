@@ -248,3 +248,37 @@ body::before{
 .foot{text-align:center;font-size:12px;color:#7d97ad;margin:22px 0 0;line-height:1.9;font-weight:600}
 .hint{font-size:13px;color:var(--ink-soft);font-weight:700;text-align:center;margin:6px 0 12px}
 .stars{font-size:22px;letter-spacing:2px;text-align:center;margin-top:8px} .sect-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px} .sect-tab{border:3px solid #fff;background:#fff;border-radius:18px;padding:10px 6px;font-family:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(27,53,80,.10);color:var(--ink-soft)} .sect-tab.on{background:var(--sun);color:#6b4c00;box-shadow:0 4px 0 var(--sun-d)} .sect-tab:active{transform:translateY(2px);box-shadow:none} .sect-tab:disabled{opacity:.65} .sect-tab-title{display:block;font-weight:900;font-size:16px;line-height:1.35} .sect-tab-meta{display:block;font-weight:700;font-size:12px;margin-top:3px;line-height:1.5} @media (max-width:430px){.sect-tab-title{font-size:14px}.sect-tab-meta{font-size:11px}}
+
+/* ---------- tafsir bottom-half panel ---------- */
+body.tafsir-open{padding-bottom:52dvh}
+.tafsir-panel{
+  position:fixed;left:0;right:0;bottom:0;height:50dvh;z-index:70;
+  background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -12px 44px rgba(15,40,60,.32);
+  display:flex;flex-direction:column;max-width:820px;margin:0 auto;
+  animation:up .22s ease;border-top:4px solid var(--sun)
+}
+.tafsir-panel.hidden{display:none}
+.tafsir-head{position:relative;padding:14px 18px 6px;flex:0 0 auto}
+.tafsir-title{font-size:19px;font-weight:900;color:var(--sky-d);padding-inline-end:44px}
+.tafsir-head .sheet-close{top:10px}
+.tafsir-sources{
+  display:flex;gap:6px;overflow-x:auto;padding:6px 14px 10px;flex:0 0 auto;
+  scrollbar-width:none;border-bottom:2px solid #eef6fb
+}
+.tafsir-sources::-webkit-scrollbar{display:none}
+.taf-src{
+  flex:0 0 auto;border:3px solid #fff;background:#f1f7fc;border-radius:999px;
+  padding:6px 14px;font-family:inherit;font-weight:800;font-size:14px;
+  color:var(--ink-soft);box-shadow:0 3px 0 rgba(27,53,80,.08);cursor:pointer
+}
+.taf-src.on{background:var(--sun);color:#6b4c00;box-shadow:0 3px 0 var(--sun-d)}
+.tafsir-body{
+  flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:12px 20px 28px;font-size:17px;line-height:2;font-weight:600;color:var(--ink)
+}
+.tafsir-body.en{text-align:left;font-size:16px;line-height:1.85}
+.tafsir-body p{margin:0 0 12px}
+.tafsir-body .taf-src-name{font-size:13px;font-weight:900;color:var(--sky-d);margin-bottom:8px}
+.tafsir-body .taf-loading{color:var(--ink-soft);text-align:center;padding-top:24px}
+.ayah .tafbtn{background:#fff3d6;color:#8d6e1f}
+.mgroup .tafbtn{border:0;border-radius:999px;padding:4px 12px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;margin-inline-start:8px}

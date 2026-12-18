@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>قرآني الصغير</title>
-<meta name="description" content="تطبيق تحفيظ القرآن للأطفال: قراءة وكتابة وتلاوة وترديد ومعاني الكلمات">
+<title>تعليم القرآن</title>
+<meta name="description" content="تطبيق تعليم القرآن: قراءة وتلاوة وحفظ وكتابة ومعاني الكلمات والتفسير والترجمة الإنجليزية">
 <meta name="theme-color" content="#4fc3f7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="قرآني">
+<meta name="apple-mobile-web-app-title" content="تعليم القرآن">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
@@ -22,6 +22,15 @@
     <button class="sheet-close" id="sheetClose" aria-label="إغلاق">✕</button>
     <div id="sheetBody"></div>
   </div>
+</div>
+
+<div id="tafsirPanel" class="tafsir-panel hidden" role="dialog" aria-label="تفسير الآية">
+  <div class="tafsir-head">
+    <div class="tafsir-title" id="tafsirTitle">تفسير الآية</div>
+    <button class="sheet-close" id="tafsirClose" aria-label="إغلاق التفسير">✕</button>
+  </div>
+  <div class="tafsir-sources" id="tafsirSources" role="tablist" aria-label="اختر التفسير"></div>
+  <div class="tafsir-body" id="tafsirBody"></div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
