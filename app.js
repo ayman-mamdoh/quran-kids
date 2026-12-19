@@ -984,8 +984,12 @@ async function renderQiyamHome() {
   $('#qChapters').innerHTML =
     (lastPage > 1 ? `<button class="qiyam-ch resume-ch" data-pdfpage="${lastPage}">▶ تابع القراءة من صفحة ${lastPage - 1}</button>` : '') +
     idx.chapters.map(c =>
-      `<button class="qiyam-ch" data-pdfpage="${c.pdfPage}"><span>${esc(c.title)}</span><span class="qiyam-pg">ص ${c.page}</span></button>`).join('');
+      `<button class="qiyam-ch" data-pdfpage="${c.pdfPage}"><span>${esc(c.title)}</span><span class="qiyam-pg">ص ${c.page}</span></button>`).join('') +
+    `<div class="sect-title"><span class="dot"></span> ملحقات الكتاب</div>
+     <button class="qiyam-ch" id="qTableBtn"><span>📊 جدول الحصيلة الكامل (PDF)</span><span class="qiyam-pg">صفحتان</span></button>
+     <a class="qiyam-ch qiyam-dl" href="data/qiyam-coding-sheet.xlsx" download="ورقة التكويد الكاملة.xlsx"><span>📗 ورقة التكويد الكاملة (Excel)</span><span class="qiyam-pg">تنزيل ⬇</span></a>`;
   app.querySelectorAll('[data-pdfpage]').forEach(b => b.onclick = () => openQiyamPage(+b.dataset.pdfpage));
+  $('#qTableBtn').onclick = () => openQiyamTable(1);
   const inp = $('#qSearch');
   inp.oninput = () => {
     const q = normAr(inp.value);
@@ -1038,6 +1042,41 @@ function drawQiyamPage() {
     wrap.appendChild(frame);
   }
   frame.src = `data/qiyam-alquran.pdf#page=${qiyamPage}&toolbar=0&navpanes=0&view=FitH`;
+}
+/* جدول الحصيلة الكامل: PDF صفحتان يظهر مباشرة بعارض المتصفح الأصلي */
+let qiyamTablePage = 1;
+function openQiyamTable(page) {
+  qiyamTablePage = Math.min(Math.max(1, page), 2);
+  app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
+    <h2>📊 جدول الحصيلة الكامل</h2><span style="width:42px"></span></div>
+    <div class="qiyam-nav">
+      <button class="bigbtn small" id="qTPrev">◀ التالية</button>
+      <span id="qTPageLbl" class="qiyam-pglbl"></span>
+      <button class="bigbtn small" id="qTNext">السابقة ▶</button>
+    </div>
+    <div id="qTWrap" class="qiyam-wrap"></div>
+    <p class="hint">جدول الحصيلة الكامل لقيم القرآن. بعد أول فتح يعمل بدون نت.
+      <a href="data/qiyam-values-table.pdf#page=${qiyamTablePage}" target="_blank" rel="noopener">فتح بملء الشاشة</a> ·
+      <a href="data/qiyam-coding-sheet.xlsx" download="ورقة التكويد الكاملة.xlsx">تنزيل ورقة التكويد (Excel) ⬇</a></p>`;
+  $('#qBack').onclick = renderQiyamHome;
+  $('#qTPrev').onclick = () => { if (qiyamTablePage < 2) { qiyamTablePage++; drawQiyamTable(); } };
+  $('#qTNext').onclick = () => { if (qiyamTablePage > 1) { qiyamTablePage--; drawQiyamTable(); } };
+  window.scrollTo(0, 0);
+  drawQiyamTable();
+}
+function drawQiyamTable() {
+  const wrap = $('#qTWrap'); if (!wrap) return;
+  const lbl = $('#qTPageLbl');
+  if (lbl) lbl.textContent = `صفحة ${qiyamTablePage} من 2`;
+  let frame = wrap.querySelector('iframe');
+  if (!frame) {
+    wrap.innerHTML = '';
+    frame = document.createElement('iframe');
+    frame.className = 'qiyam-frame';
+    frame.title = 'جدول الحصيلة الكامل';
+    wrap.appendChild(frame);
+  }
+  frame.src = `data/qiyam-values-table.pdf#page=${qiyamTablePage}&toolbar=0&navpanes=0&view=FitH`;
 }
 
 /* ---------------- تشغيل ---------------- */
