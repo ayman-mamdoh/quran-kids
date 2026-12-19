@@ -955,7 +955,7 @@ function openSettings() {
 
 
 /* ---------------- قيم القرآن (الكتاب) ---------------- */
-let qiyamIndex = null, qiyamPdf = null, qiyamPage = 1, qiyamRenderTask = null;
+let qiyamIndex = null, qiyamPage = 1;
 async function loadQiyamIndex() {
   if (qiyamIndex) return qiyamIndex;
   const r = await fetch('data/qiyam-index.json', { cache: 'force-cache' });
@@ -1004,20 +1004,8 @@ async function renderQiyamHome() {
   };
   window.scrollTo(0, 0);
 }
-function loadPdfJs() {
-  return new Promise((resolve, reject) => {
-    if (window.pdfjsLib) return resolve(window.pdfjsLib);
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    s.onload = () => {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      resolve(window.pdfjsLib);
-    };
-    s.onerror = reject;
-    document.head.appendChild(s);
-  });
-}
+/* عارض الكتاب: عارض PDF الأصلي في المتصفح (يرسم العربية المتصلة صحيحة؛
+   PDF.js كان يفكك حروف الخط العربي المضغوط في هذا الملف) */
 async function openQiyamPage(pdfPage) {
   qiyamPage = Math.min(Math.max(1, pdfPage), 374);
   app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
@@ -1027,38 +1015,29 @@ async function openQiyamPage(pdfPage) {
       <span id="qPageLbl" class="qiyam-pglbl"></span>
       <button class="bigbtn small" id="qNext">السابقة ▶</button>
     </div>
-    <div id="qCanvasWrap" class="qiyam-wrap"><p class="hint">جارٍ تحميل الكتاب…</p></div>
-    <p class="hint">النص الأصلي للكتاب كما هو. بعد أول فتح يعمل بدون نت.</p>`;
+    <div id="qCanvasWrap" class="qiyam-wrap"></div>
+    <p class="hint">النص الأصلي للكتاب كما هو. بعد أول فتح يعمل بدون نت.
+      <a href="data/qiyam-alquran.pdf#page=${qiyamPage}" target="_blank" rel="noopener">فتح بملء الشاشة</a></p>`;
   $('#qBack').onclick = renderQiyamHome;
   $('#qPrev').onclick = () => { if (qiyamPage < 374) { qiyamPage++; drawQiyamPage(); } };
   $('#qNext').onclick = () => { if (qiyamPage > 1) { qiyamPage--; drawQiyamPage(); } };
   window.scrollTo(0, 0);
-  try {
-    const lib = await loadPdfJs();
-    if (!qiyamPdf) qiyamPdf = await lib.getDocument('data/qiyam-alquran.pdf').promise;
-    drawQiyamPage();
-  } catch (e) {
-    $('#qCanvasWrap').innerHTML = `<p class="hint">تعذّر فتح عارض الكتاب. يمكنك فتح الملف مباشرة:
-      <a href="data/qiyam-alquran.pdf#page=${qiyamPage}" target="_blank" rel="noopener">قيم القرآن PDF</a></p>`;
-  }
+  drawQiyamPage();
 }
-async function drawQiyamPage() {
-  const wrap = $('#qCanvasWrap'); if (!wrap || !qiyamPdf) return;
+function drawQiyamPage() {
+  const wrap = $('#qCanvasWrap'); if (!wrap) return;
   try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
   const lbl = $('#qPageLbl');
   if (lbl) lbl.textContent = `صفحة ${Math.max(0, qiyamPage - 1)} من 373`;
-  const page = await qiyamPdf.getPage(qiyamPage);
-  const width = Math.min(wrap.clientWidth || 360, 820);
-  const vp1 = page.getViewport({ scale: 1 });
-  const scale = (width / vp1.width) * Math.min(window.devicePixelRatio || 1, 2);
-  const vp = page.getViewport({ scale });
-  let canvas = wrap.querySelector('canvas');
-  if (!canvas) { wrap.innerHTML = ''; canvas = document.createElement('canvas'); canvas.className = 'qiyam-canvas'; wrap.appendChild(canvas); }
-  canvas.width = vp.width; canvas.height = vp.height;
-  canvas.style.width = width + 'px'; canvas.style.height = (vp.height / Math.min(window.devicePixelRatio || 1, 2)) + 'px';
-  if (qiyamRenderTask) { try { qiyamRenderTask.cancel(); } catch (e) { } }
-  qiyamRenderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
-  try { await qiyamRenderTask.promise; } catch (e) { /* أُلغي لصفحة أحدث */ }
+  let frame = wrap.querySelector('iframe');
+  if (!frame) {
+    wrap.innerHTML = '';
+    frame = document.createElement('iframe');
+    frame.className = 'qiyam-frame';
+    frame.title = 'قيم القرآن';
+    wrap.appendChild(frame);
+  }
+  frame.src = `data/qiyam-alquran.pdf#page=${qiyamPage}&toolbar=0&navpanes=0&view=FitH`;
 }
 
 /* ---------------- تشغيل ---------------- */

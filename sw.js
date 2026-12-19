@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v12';
+const SHELL = 'qk-shell-v13';
 const BOOK = 'qk-book-v1'; // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
@@ -98,8 +98,7 @@ self.addEventListener('fetch', e => {
 
   if (isAudio(url)) { e.respondWith(audioResponse(req, url)); return; }
   // كتاب قيم القرآن وبياناته وعارض PDF: كاش أولًا فيعمل بدون نت بعد أول فتح
-  if ((url.origin === location.origin && /\/data\/qiyam-(al)?quran\.(pdf|json)$|\/data\/qiyam-index\.json$/.test(url.pathname)) ||
-      url.hostname === 'cdnjs.cloudflare.com') {
+  if ((url.origin === location.origin && /\/data\/qiyam-(al)?quran\.(pdf|json)$|\/data\/qiyam-index\.json$/.test(url.pathname))) {
     e.respondWith((async () => {
       const cache = await caches.open(BOOK);
       const hit = await cache.match(req, { ignoreVary: true });
