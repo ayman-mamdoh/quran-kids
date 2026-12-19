@@ -1,12 +1,26 @@
 /* ============ تعليم القرآن ============ */
 const RECITERS = {
-  alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
-  husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
+  alafasy:   { id: 'ar.alafasy', name: 'العفاسي',   q: 64 },
+  husary:    { id: 'ar.husary', name: 'الحصري', q: 64 },
   abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط', q: 64 },
-  tablawi:   { name: 'محمد الطبلاوي', code: 'muhammad-tablawi/r1', surahBase: 'https://server12.mp3quran.net/tblawi/' },
-  minshawi:  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', q: 128 },
-  mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' }
+  tablawi:   { name: 'الطبلاوي', code: 'muhammad-tablawi/r1', surahBase: 'https://server12.mp3quran.net/tblawi/' },
+  minshawi:  { id: 'ar.minshawi', name: 'المنشاوي', q: 128 },
+  mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
+  banna:     { name: 'البنا', code: 'mahmoud-banna/r1', surahBase: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/' },
+  /* رفعت: لا يوجد مصحف كامل؛ MP3Quran لديه 31 سورة، وتوقيتات آيات كاملة لـ15 سورة فقط.
+     خارج هذه السور يعمل المنشاوي بديلًا مع تنبيه، حتى لا ينقطع السماع أو التكرار. */
+  refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', availableSurahs: [1, 54, 72, 73, 75, 79, 82, 85, 86, 87, 88, 89, 96, 98, 100] }
 };
+function reciterAvailable(surahN) {
+  const r = RECITERS[state.reciter];
+  return !r.availableSurahs || r.availableSurahs.includes(surahN);
+}
+let fallbackNoticeSurah = 0;
+function noteReciterFallback(surahN) {
+  if (fallbackNoticeSurah === surahN) return;
+  fallbackNoticeSurah = surahN;
+  toast('رفعت غير متاح لهذه السورة، يعمل المنشاوي بدلًا منه', 2600);
+}
 const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137},{id:'rest',title:'باب باقي القرآن',short:'باقي القرآن',file:'data/rest.json',surahs:56,ayahs:5097,lite:true}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';if(n>=2&&n<=57)return 'rest';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAll();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
 /* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
 
@@ -31,13 +45,16 @@ audio.preload = 'auto';
 
 function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
 function audioUrl(ayah, surahN) {
-  const r = RECITERS[state.reciter];
+  const r = reciterAvailable(surahN) ? RECITERS[state.reciter] : RECITERS.minshawi;
   if (r.surahBase) return r.surahBase + String(surahN).padStart(3, '0') + '.mp3';
   return `https://cdn.islamic.network/quran/audio/${r.q}/${r.id}/${ayah.g}.mp3`;
 }
 function timingsUrl(surahN) {
   const r = RECITERS[state.reciter];
-  return r.code ? `https://api.mp3quran.net/v4/recitations/${r.code}/surahs/${surahN}/ayah-timings` : null;
+  return (r.code && reciterAvailable(surahN)) ? `https://api.mp3quran.net/v4/recitations/${r.code}/surahs/${surahN}/ayah-timings` : null;
+}
+function usesSurahAudio(surahN) {
+  return !!(RECITERS[state.reciter].surahBase && reciterAvailable(surahN));
 }
 function toast(msg, ms = 1800) {
   const t = $('#toast');
@@ -126,7 +143,7 @@ function renderHome() {
   </div>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
-    التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
+    التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
   </p>`;
   app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
   const r = $('#resume');
@@ -538,7 +555,8 @@ async function playSegment(ayah, surahN) {
   });
 }
 function playSingle(ayah, surahN) {
-  if (RECITERS[state.reciter].surahBase) {
+  if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
+  if (usesSurahAudio(surahN)) {
     return playSegment(ayah, surahN).catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
   }
   audio.src = audioUrl(ayah, surahN); audio.dataset.src = audio.src;
@@ -547,7 +565,8 @@ function playSingle(ayah, surahN) {
 }
 
 function playOnce(ayah, surahN, retried) {
-  if (RECITERS[state.reciter].surahBase) {
+  if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
+  if (usesSurahAudio(surahN)) {
     return playSegment(ayah, surahN).catch(() => {
       if (!retried) return new Promise(res => setTimeout(() => playOnce(ayah, surahN, true).then(res), 400));
       toast('الصوت غير متاح الآن');
@@ -662,12 +681,12 @@ function allAudioUrls(data) { data = data || state.data;
   const urls = [];
   if (!data) return urls;
   data.surahs.forEach(s => {
-    if (RECITERS[state.reciter].surahBase) { urls.push(audioUrl(s.ayahs[0], s.n)); urls.push(timingsUrl(s.n)); }
+    if (usesSurahAudio(s.n)) { urls.push(audioUrl(s.ayahs[0], s.n)); urls.push(timingsUrl(s.n)); }
     else s.ayahs.forEach(a => urls.push(audioUrl(a, s.n)));
   });
   return urls;
 }
-function dlUnit() { return RECITERS[state.reciter].surahBase ? 'ملف' : 'آية'; }
+function dlUnit() { return RECITERS[state.reciter].availableSurahs ? 'عنصر' : (RECITERS[state.reciter].surahBase ? 'ملف' : 'آية'); }
 
 /* يجلب ملفًا صوتيًا ويخزّنه إن لم يكن مخزّنًا؛ يعيد حجمه بالبايت إن عُرف */
 async function cacheAudioUrl(cache, url) {
@@ -832,7 +851,7 @@ async function downloadSurah() {
   let ok = 0;
   try {
     const cache = await caches.open(AUDIO_CACHE);
-    const dlUrls = RECITERS[state.reciter].surahBase ? [audioUrl(s.ayahs[0], s.n), timingsUrl(s.n)] : s.ayahs.map(a => audioUrl(a, s.n));
+    const dlUrls = usesSurahAudio(s.n) ? [audioUrl(s.ayahs[0], s.n), timingsUrl(s.n)] : s.ayahs.map(a => audioUrl(a, s.n));
     for (let i = 0; i < dlUrls.length; i++) {
       const u = dlUrls[i];
       btn.textContent = '⬇ جارٍ التحميل… ' + Math.round((i + 1) / dlUrls.length * 100) + '% (' + (i + 1) + '/' + dlUrls.length + ')';
@@ -980,6 +999,7 @@ function openSettings() {
       ${Object.entries(RECITERS).map(([k, v]) =>
         `<button class="chip ${k === 'abdulbasit' ? 'rec-small ' : ''}${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
     </div>
+    <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">رفعت متاح في السور ذات توقيتات الآيات الكاملة، وغيرها يعمل المنشاوي بدلًا منه.</div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
     <div class="tools" style="justify-content:flex-start">
       <button class="bigbtn small" id="dlAllSettings">⬇️ تنزيل للاستخدام بدون نت</button></div>
@@ -989,7 +1009,7 @@ function openSettings() {
     <div class="note">
       <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
-      التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
+      التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
       التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. تُحفظ الآيات التي تفتحها للعمل بدون نت.
     </div>`;
   $('#sheet').classList.remove('hidden');
@@ -998,7 +1018,7 @@ function openSettings() {
     state.reciter = b.dataset.rec;
     save('reciter', state.reciter);
     document.querySelectorAll('[data-rec]').forEach(x => x.classList.toggle('on', x === b));
-    toast('تم تغيير القارئ'); refreshDlAllStatus();
+    toast(state.reciter === 'refaat' ? 'رفعت: سور مختارة، وغيرها المنشاوي' : 'تم تغيير القارئ', 2600); refreshDlAllStatus();
   });
   bindDlAll();
   $('#installBtn').onclick = async () => {
