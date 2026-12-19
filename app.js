@@ -3,7 +3,9 @@ const RECITERS = {
   alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
   husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
   abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 },
-  minshawi:  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', q: 128 }
+  minshawi:  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', q: 128 },
+  mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
+  tablawi:   { name: 'محمد الطبلاوي', code: 'muhammad-tablawi/r1', surahBase: 'https://server12.mp3quran.net/tblawi/' }
 };
 const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137},{id:'rest',title:'باب باقي القرآن',short:'باقي القرآن',file:'data/rest.json',surahs:56,ayahs:5097,lite:true}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';if(n>=2&&n<=57)return 'rest';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAll();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
 /* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
@@ -21,14 +23,21 @@ const state = {
   last: parseInt(localStorage.getItem('qk.last') || '0', 10)
 };
 
+if (!RECITERS[state.reciter]) state.reciter = 'alafasy';
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const audio = new Audio();
 audio.preload = 'auto';
 
 function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
-function audioUrl(globalAyah) {
-  return `https://cdn.islamic.network/quran/audio/${RECITERS[state.reciter].q}/${RECITERS[state.reciter].id}/${globalAyah}.mp3`;
+function audioUrl(ayah, surahN) {
+  const r = RECITERS[state.reciter];
+  if (r.surahBase) return r.surahBase + String(surahN).padStart(3, '0') + '.mp3';
+  return `https://cdn.islamic.network/quran/audio/${r.q}/${r.id}/${ayah.g}.mp3`;
+}
+function timingsUrl(surahN) {
+  const r = RECITERS[state.reciter];
+  return r.code ? `https://api.mp3quran.net/v4/recitations/${r.code}/surahs/${surahN}/ayah-timings` : null;
 }
 function toast(msg, ms = 1800) {
   const t = $('#toast');
@@ -117,13 +126,13 @@ function renderHome() {
   </div>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
-    التلاوة: cdn.islamic.network · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
+    التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
   </p>`;
   app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
   bindDlAll();
-  const qh = $('#qiyamHome'); if (qh) qh.onclick = renderQiyamHome;
+  const qh = $('#qiyamHome'); if (qh) { qh.onclick = renderQiyamHome; qh.addEventListener('pointerdown', preloadQiyamBook); }
 }
 
 /* ---------------- شاشة السورة ---------------- */
@@ -304,9 +313,8 @@ function bindPane() {
     app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
       const a = s.ayahs.find(x => x.i === +b.dataset.play);
       stopAll();
-      playSingle(a.g);
       b.textContent = '⏸ يعمل';
-      audio.onended = () => { b.textContent = '🔊 استمع'; };
+      playSingle(a, s.n).then(() => { b.textContent = '🔊 استمع'; });
     });
   }
 
@@ -356,7 +364,7 @@ function showWord(a, wi) {
     </div>`;
   $('#sheet').classList.remove('hidden');
   const h = $('#hearAyah');
-  if (h) h.onclick = () => { stopAll(); playSingle(a.g); };
+  if (h) h.onclick = () => { stopAll(); playSingle(a, s.n); };
   const wt = $('#wordTafsir');
   if (wt) wt.onclick = () => { $('#sheet').classList.add('hidden'); openTafsir(a); };
 }
@@ -490,26 +498,73 @@ function setNow(i) {
   }
 }
 
-function playSingle(globalAyah) {
-  audio.src = audioUrl(globalAyah);
+const timingsCache = {};
+async function getAyahTiming(ayah, surahN) {
+  const key = state.reciter + ':' + surahN;
+  if (!timingsCache[key]) {
+    const r = await fetch(timingsUrl(surahN));
+    if (!r.ok) throw new Error('timings ' + r.status);
+    const j = await r.json();
+    timingsCache[key] = (j.data && j.data.ayahs) || [];
+  }
+  const t = timingsCache[key].find(x => x[0] === ayah.i);
+  if (!t) throw new Error('no timing');
+  return { start: t[1] / 1000, end: t[2] / 1000 };
+}
+let segmentMonitor = null, segmentTimeout = null, segmentFinish = null;
+function clearSegmentMonitor() { if (segmentMonitor) { clearInterval(segmentMonitor); segmentMonitor = null; } if (segmentTimeout) { clearTimeout(segmentTimeout); segmentTimeout = null; } }
+async function playSegment(ayah, surahN) {
+  const t = await getAyahTiming(ayah, surahN);
+  const url = audioUrl(ayah, surahN);
+  if (audio.dataset.src !== url) { audio.src = url; audio.dataset.src = url; }
+  audio.playbackRate = state.speed;
+  if (audio.readyState < 1) await new Promise((res, rej) => {
+    const ok = () => { cleanup(); res(); };
+    const bad = () => { cleanup(); rej(new Error('audio load')); };
+    const cleanup = () => { audio.removeEventListener('loadedmetadata', ok); audio.removeEventListener('error', bad); };
+    audio.addEventListener('loadedmetadata', ok); audio.addEventListener('error', bad);
+    setTimeout(bad, 20000);
+  });
+  try { audio.currentTime = t.start; } catch (e) { /* يُعاد المحاولة عند التشغيل */ }
+  await audio.play();
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (done) return; done = true; clearSegmentMonitor(); segmentFinish = null; audio.pause(); resolve(); };
+    segmentFinish = finish;
+    segmentMonitor = setInterval(() => {
+      if (audio.ended || audio.currentTime >= t.end) finish();
+    }, 80);
+    segmentTimeout = setTimeout(finish, Math.max(5000, (t.end - t.start + 10) * 1000 / Math.max(state.speed, 0.5)));
+  });
+}
+function playSingle(ayah, surahN) {
+  if (RECITERS[state.reciter].surahBase) {
+    return playSegment(ayah, surahN).catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
+  }
+  audio.src = audioUrl(ayah, surahN); audio.dataset.src = audio.src;
   audio.playbackRate = state.speed;
   return audio.play().catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
 }
 
-function playOnce(globalAyah, retried) {
+function playOnce(ayah, surahN, retried) {
+  if (RECITERS[state.reciter].surahBase) {
+    return playSegment(ayah, surahN).catch(() => {
+      if (!retried) return new Promise(res => setTimeout(() => playOnce(ayah, surahN, true).then(res), 400));
+      toast('الصوت غير متاح الآن');
+    });
+  }
   return new Promise(resolve => {
     const done = () => { audio.onended = null; audio.onerror = null; resolve(); };
     audio.onended = done;
     audio.onerror = () => {
-      if (!retried) { setTimeout(() => { playOnce(globalAyah, true).then(resolve); }, 400); return; }
+      if (!retried) { setTimeout(() => { playOnce(ayah, surahN, true).then(resolve); }, 400); return; }
       toast('الصوت غير متاح الآن');
       done();
     };
-    audio.src = audioUrl(globalAyah);
+    audio.src = audioUrl(ayah, surahN); audio.dataset.src = audio.src;
     audio.playbackRate = state.speed;
     audio.play().catch(() => done());
-    // حماية: لا ننتظر أكثر من 30 ثانية
-    setTimeout(() => { if (audio.onended) done(); }, 30000);
+    setTimeout(() => { if (audio.onended) done(); }, 180000);
   });
 }
 
@@ -539,7 +594,7 @@ async function runSequence(fromIdx) {
     setNow(i);
     for (let r = 0; r < state.repeat; r++) {
       if (token !== seqToken) return;
-      await playOnce(s.ayahs[i].g);
+      await playOnce(s.ayahs[i], s.n);
       if (token !== seqToken) return;
       if (state.mode === 'repeat') {
         await waitGap(state.gapSec, token);
@@ -559,7 +614,7 @@ async function runSequence(fromIdx) {
 function prefetch(i) {
   const s = state.surah;
   if (!s || i >= s.ayahs.length) return;
-  fetch(audioUrl(s.ayahs[i].g), { mode: 'no-cors' }).catch(() => { });
+  fetch(audioUrl(s.ayahs[i], s.n), { mode: 'no-cors' }).catch(() => { }); if (timingsUrl(s.n)) fetch(timingsUrl(s.n)).catch(() => {});
 }
 
 function togglePlay() {
@@ -570,6 +625,7 @@ function togglePlay() {
 function stopAll() {
   seqToken++;
   playing = false;
+  if (segmentFinish) segmentFinish(); else clearSegmentMonitor();
   audio.pause();
   audio.onended = null;
   audio.onerror = null;
@@ -605,9 +661,13 @@ let dlAllRunning = false;
 function allAudioUrls(data) { data = data || state.data;
   const urls = [];
   if (!data) return urls;
-  data.surahs.forEach(s => s.ayahs.forEach(a => urls.push(audioUrl(a.g))));
+  data.surahs.forEach(s => {
+    if (RECITERS[state.reciter].surahBase) { urls.push(audioUrl(s.ayahs[0], s.n)); urls.push(timingsUrl(s.n)); }
+    else s.ayahs.forEach(a => urls.push(audioUrl(a, s.n)));
+  });
   return urls;
 }
+function dlUnit() { return RECITERS[state.reciter].surahBase ? 'ملف' : 'آية'; }
 
 /* يجلب ملفًا صوتيًا ويخزّنه إن لم يكن مخزّنًا؛ يعيد حجمه بالبايت إن عُرف */
 async function cacheAudioUrl(cache, url) {
@@ -666,13 +726,13 @@ async function refreshDlAllStatus() {
   const name = RECITERS[state.reciter].name;
   if (urls.length && have >= urls.length) {
     setDlAllUi('✅ جاهز للاستخدام بدون نت', false);
-    setDlAllStatus('كل الآيات (' + urls.length + '/' + urls.length + ') بصوت ' + name + ' منزّلة على هذا الجهاز 🎉');
+    setDlAllStatus('كل الصوت (' + urls.length + '/' + urls.length + ') بصوت ' + name + ' منزّلة على هذا الجهاز 🎉');
   } else if (have > 0) {
     setDlAllUi('⬇️ تنزيل للاستخدام بدون نت', false);
-    setDlAllStatus('المنزّل الآن: ' + have + '/' + urls.length + ' آية بصوت ' + name + ' — اضغط الزر لإكمال الباقي');
+    setDlAllStatus('المنزّل الآن: ' + have + '/' + urls.length + ' ' + dlUnit() + ' بصوت ' + name + ' — اضغط الزر لإكمال الباقي');
   } else {
     setDlAllUi('⬇️ تنزيل للاستخدام بدون نت', false);
-    setDlAllStatus(urls.length + ' آية بصوت ' + name + ' (حوالي 20 ميجابايت)');
+    setDlAllStatus(urls.length + ' ' + dlUnit() + ' بصوت ' + name + (RECITERS[state.reciter].surahBase ? '' : ' (حوالي 20 ميجابايت)'));
   }
 }
 
@@ -695,7 +755,7 @@ async function downloadAllAudio(sectionId) { var dlSec = sectionById(sectionId |
   const name = RECITERS[reciterKey].name;
   dlAllRunning = true;
   setDlAllUi('⏳ جارٍ التنزيل… 0%', true);
-  setDlAllStatus('تنزيل صوت ' + name + ': 0/' + urls.length + ' آية (0%)');
+  setDlAllStatus('تنزيل صوت ' + name + ': 0/' + urls.length + ' ' + dlUnit() + ' (0%)');
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* اختياري */ }
   const cache = await caches.open(AUDIO_CACHE);
   let done = 0, bytes = 0;
@@ -708,7 +768,7 @@ async function downloadAllAudio(sectionId) { var dlSec = sectionById(sectionId |
       done++;
       const pct = Math.round(done / urls.length * 100);
       setDlAllUi('⏳ جارٍ التنزيل… ' + pct + '%', true);
-      setDlAllStatus('تنزيل ' + dlSec.title + ' بصوت ' + name + ': ' + done + '/' + urls.length + ' آية (' + pct + '%)' + (bytes ? ' — ' + (bytes / 1048576).toFixed(1) + ' ميجابايت' : ''));
+      setDlAllStatus('تنزيل ' + dlSec.title + ' بصوت ' + name + ': ' + done + '/' + urls.length + ' ' + dlUnit() + ' (' + pct + '%)' + (bytes ? ' — ' + (bytes / 1048576).toFixed(1) + ' ميجابايت' : ''));
     }
   }
   await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
@@ -772,17 +832,18 @@ async function downloadSurah() {
   let ok = 0;
   try {
     const cache = await caches.open(AUDIO_CACHE);
-    for (let i = 0; i < s.ayahs.length; i++) {
-      const u = audioUrl(s.ayahs[i].g);
-      btn.textContent = '⬇ جارٍ التحميل… ' + Math.round((i + 1) / s.ayahs.length * 100) + '% (' + (i + 1) + '/' + s.ayahs.length + ')';
+    const dlUrls = RECITERS[state.reciter].surahBase ? [audioUrl(s.ayahs[0], s.n), timingsUrl(s.n)] : s.ayahs.map(a => audioUrl(a, s.n));
+    for (let i = 0; i < dlUrls.length; i++) {
+      const u = dlUrls[i];
+      btn.textContent = '⬇ جارٍ التحميل… ' + Math.round((i + 1) / dlUrls.length * 100) + '% (' + (i + 1) + '/' + dlUrls.length + ')';
       try {
         await cacheAudioUrl(cache, u);
         /* خُزّنت داخل cacheAudioUrl */
         ok++;
       } catch (e) { }
     }
-    btn.textContent = `✅ محفوظة (${ok} آية)`;
-    toast(ok === s.ayahs.length ? 'تم تحميل السورة، تعمل بدون إنترنت الآن ✅' : 'حُمّلت ' + ok + ' من ' + s.ayahs.length + ' آية — حاول مرة أخرى لإكمال الباقي'); refreshDlAllStatus();
+    btn.textContent = `✅ محفوظة (${ok} ${dlUnit()})`;
+    toast(ok === dlUrls.length ? 'تم تحميل السورة، تعمل بدون إنترنت الآن ✅' : 'حُمّلت ' + ok + ' من ' + dlUrls.length + ' ' + dlUnit() + ' — حاول مرة أخرى لإكمال الباقي'); refreshDlAllStatus();
   } catch (e) {
     btn.textContent = '⬇ تحميل هذه السورة بدون نت';
     toast('تعذّر التحميل');
@@ -928,11 +989,12 @@ function openSettings() {
     <div class="note">
       <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
-      التلاوة: cdn.islamic.network · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
+      التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
       التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. تُحفظ الآيات التي تفتحها للعمل بدون نت.
     </div>`;
   $('#sheet').classList.remove('hidden');
   document.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
+    stopAll();
     state.reciter = b.dataset.rec;
     save('reciter', state.reciter);
     document.querySelectorAll('[data-rec]').forEach(x => x.classList.toggle('on', x === b));
@@ -967,8 +1029,15 @@ function normAr(s) {
   return (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '')
     .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 }
+let qiyamPreloaded = false;
+function preloadQiyamBook() {
+  if (qiyamPreloaded) return; qiyamPreloaded = true;
+  // يُنزَّل الكتاب في الخلفية أثناء اختيار الفصل، فيفتح النص فورًا عند الضغط
+  fetch('data/qiyam-alquran.pdf').catch(() => { qiyamPreloaded = false; });
+}
 async function renderQiyamHome() {
   stopAll();
+  preloadQiyamBook();
   app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
     <h2>📚 قيم القرآن</h2><span style="width:42px"></span></div>
     <p class="qiyam-sub">دراسة في الألفاظ والسياق — إعداد أيمن ممدوح إمام · 41 فصلًا في قيم القرآن</p>
@@ -1028,20 +1097,33 @@ async function openQiyamPage(pdfPage) {
   window.scrollTo(0, 0);
   drawQiyamPage();
 }
+function drawPdfFrame(wrap, file, page, title) {
+  if (!wrap) return;
+  let frame = wrap.querySelector('iframe');
+  const hash = `#page=${page}&toolbar=0&navpanes=0&view=FitH`;
+  if (!frame) {
+    wrap.innerHTML = '<div class="qiyam-loading">⏳ جارٍ فتح الصفحة…</div>';
+    frame = document.createElement('iframe');
+    frame.className = 'qiyam-frame';
+    frame.title = title;
+    frame.onload = () => { const l = wrap.querySelector('.qiyam-loading'); if (l) l.remove(); frame.dataset.loaded = '1'; };
+    wrap.appendChild(frame);
+    frame.src = file + hash;
+    return;
+  }
+  // التنقل بين الصفحات بتغيير العنوان فقط دون إعادة تحميل ملف الكتاب
+  let navigated = false;
+  try {
+    if (frame.dataset.loaded && frame.contentWindow) { frame.contentWindow.location.hash = hash; navigated = true; }
+  } catch (e) { }
+  if (!navigated) frame.src = file + hash;
+}
 function drawQiyamPage() {
   const wrap = $('#qCanvasWrap'); if (!wrap) return;
   try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
   const lbl = $('#qPageLbl');
   if (lbl) lbl.textContent = `صفحة ${Math.max(0, qiyamPage - 1)} من 373`;
-  let frame = wrap.querySelector('iframe');
-  if (!frame) {
-    wrap.innerHTML = '';
-    frame = document.createElement('iframe');
-    frame.className = 'qiyam-frame';
-    frame.title = 'قيم القرآن';
-    wrap.appendChild(frame);
-  }
-  frame.src = `data/qiyam-alquran.pdf#page=${qiyamPage}&toolbar=0&navpanes=0&view=FitH`;
+  drawPdfFrame(wrap, 'data/qiyam-alquran.pdf', qiyamPage, 'قيم القرآن');
 }
 /* جدول الحصيلة الكامل: PDF صفحتان يظهر مباشرة بعارض المتصفح الأصلي */
 let qiyamTablePage = 1;
@@ -1068,17 +1150,8 @@ function drawQiyamTable() {
   const wrap = $('#qTWrap'); if (!wrap) return;
   const lbl = $('#qTPageLbl');
   if (lbl) lbl.textContent = `صفحة ${qiyamTablePage} من 2`;
-  let frame = wrap.querySelector('iframe');
-  if (!frame) {
-    wrap.innerHTML = '';
-    frame = document.createElement('iframe');
-    frame.className = 'qiyam-frame';
-    frame.title = 'جدول الحصيلة الكامل';
-    wrap.appendChild(frame);
-  }
-  frame.src = `data/qiyam-values-table.pdf#page=${qiyamTablePage}&toolbar=0&navpanes=0&view=FitH`;
+  drawPdfFrame(wrap, 'data/qiyam-values-table.pdf', qiyamTablePage, 'جدول الحصيلة الكامل');
 }
-
 /* ---------------- تشغيل ---------------- */
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();

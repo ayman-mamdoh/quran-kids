@@ -1,10 +1,10 @@
 /* تعليم القرآن — العمل بدون إنترنت
    - هيكل التطبيق + البيانات + الخطوط + الأيقونات: تُخزَّن عند التثبيت وتُقدَّم من الكاش أولًا.
-   - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
+   - الصوت من cdn.islamic.network وMP3Quran: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v14';
-const BOOK = 'qk-book-v1'; // كتاب قيم القرآن + فهرسه + عارض PDF
+const SHELL = 'qk-shell-v15';
+const BOOK = 'qk-book-v2'; // v2: نسخة PDF مهيأة للعرض السريع (linearized) // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
 const CORE = [
@@ -38,7 +38,9 @@ self.addEventListener('message', e => {
 
 /* ---------------- الصوت ---------------- */
 function isAudio(url) {
-  return url.hostname === 'cdn.islamic.network' && url.pathname.includes('/quran/audio/');
+  return (url.hostname === 'cdn.islamic.network' && url.pathname.includes('/quran/audio/')) ||
+    (url.hostname.endsWith('.mp3quran.net') && url.pathname.endsWith('.mp3')) ||
+    (url.hostname === 'api.mp3quran.net' && url.pathname.endsWith('/ayah-timings'));
 }
 
 async function fetchAndCacheAudio(cache, key) {
@@ -102,7 +104,11 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const cache = await caches.open(BOOK);
       const hit = await cache.match(req, { ignoreVary: true });
-      if (hit) return hit;
+      if (hit) {
+        const range = req.headers.get('range');
+        if (range && hit.status === 200) return rangeResponse(hit, range);
+        return hit;
+      }
       const res = await fetch(req);
       if (res && (res.status === 200 || res.type === 'opaque')) {
         try { await cache.put(req, res.clone()); } catch (err) { }
