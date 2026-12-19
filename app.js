@@ -7,9 +7,9 @@ const RECITERS = {
   minshawi:  { id: 'ar.minshawi', name: 'المنشاوي', q: 128 },
   mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
   banna:     { name: 'البنا', code: 'mahmoud-banna/r1', surahBase: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/' },
-  /* رفعت: لا يوجد مصحف كامل؛ MP3Quran لديه 31 سورة، وتوقيتات آيات كاملة لـ15 سورة فقط.
+  /* رفعت: لا يوجد مصحف كامل؛ MP3Quran لديه 31 سورة، وتوقيتات آيات كاملة لـ15 سورة، وأضيفت 8 سور قصار محلية متحقق منها (97،99،101-106) بتوقيتات مولدة.
      خارج هذه السور يعمل المنشاوي بديلًا مع تنبيه، حتى لا ينقطع السماع أو التكرار. */
-  refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', availableSurahs: [1, 54, 72, 73, 75, 79, 82, 85, 86, 87, 88, 89, 96, 98, 100] }
+  refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', localSurahs: [97, 99, 101, 102, 103, 104, 105, 106], availableSurahs: [1, 54, 72, 73, 75, 79, 82, 85, 86, 87, 88, 89, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106] }
 };
 function reciterAvailable(surahN) {
   const r = RECITERS[state.reciter];
@@ -46,11 +46,13 @@ audio.preload = 'auto';
 function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
 function audioUrl(ayah, surahN) {
   const r = reciterAvailable(surahN) ? RECITERS[state.reciter] : RECITERS.minshawi;
+  if (r.localSurahs && r.localSurahs.includes(surahN)) return 'data/refaat/' + String(surahN).padStart(3, '0') + '.mp3';
   if (r.surahBase) return r.surahBase + String(surahN).padStart(3, '0') + '.mp3';
   return `https://cdn.islamic.network/quran/audio/${r.q}/${r.id}/${ayah.g}.mp3`;
 }
 function timingsUrl(surahN) {
   const r = RECITERS[state.reciter];
+  if (r.localSurahs && r.localSurahs.includes(surahN)) return 'data/refaat/' + String(surahN).padStart(3, '0') + '.json';
   return (r.code && reciterAvailable(surahN)) ? `https://api.mp3quran.net/v4/recitations/${r.code}/surahs/${surahN}/ayah-timings` : null;
 }
 function usesSurahAudio(surahN) {
