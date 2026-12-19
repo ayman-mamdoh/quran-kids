@@ -7,9 +7,9 @@ const RECITERS = {
   minshawi:  { id: 'ar.minshawi', name: 'المنشاوي', q: 128 },
   mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
   banna:     { name: 'البنا', code: 'mahmoud-banna/r1', surahBase: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/' },
-  /* رفعت: لا يوجد مصحف كامل؛ MP3Quran لديه 31 سورة، وتوقيتات آيات كاملة لـ15 سورة، وأضيفت 8 سور قصار محلية متحقق منها (97،99،101-106) بتوقيتات مولدة.
-     خارج هذه السور يعمل المنشاوي بديلًا مع تنبيه، حتى لا ينقطع السماع أو التكرار. */
-  refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', localSurahs: [97, 99, 101, 102, 103, 104, 105, 106], availableSurahs: [1, 54, 72, 73, 75, 79, 82, 85, 86, 87, 88, 89, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106] }
+  /* رفعت: لا يوجد مصحف كامل؛ 15 سورة عبر MP3Quran + 21 سورة محلية في data/refaat (منها جزئية: الواقعة 1-38، الحاقة 1-24، المرسلات 1-23، التكوير 1-21، الانشقاق 1-15، التين 4-8).
+     الآية غير الموجودة بصوت رفعت (علامة رابعة في التوقيتات) تعمل بصوت المنشاوي، أقرب القراء إليه في التطبيق، وخارج هذه السور يعمل المنشاوي كاملًا مع تنبيه. */
+  refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', localSurahs: [55, 56, 69, 76, 77, 78, 81, 83, 84, 90, 93, 94, 95, 97, 99, 101, 102, 103, 104, 105, 106], availableSurahs: [1, 54, 55, 56, 69, 72, 73, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106] }
 };
 function reciterAvailable(surahN) {
   const r = RECITERS[state.reciter];
@@ -528,7 +528,7 @@ async function getAyahTiming(ayah, surahN) {
   }
   const t = timingsCache[key].find(x => x[0] === ayah.i);
   if (!t) throw new Error('no timing');
-  return { start: t[1] / 1000, end: t[2] / 1000 };
+  return { start: t[1] / 1000, end: t[2] / 1000, fallback: !!t[3] };
 }
 let segmentMonitor = null, segmentTimeout = null, segmentFinish = null;
 function clearSegmentMonitor() { if (segmentMonitor) { clearInterval(segmentMonitor); segmentMonitor = null; } if (segmentTimeout) { clearTimeout(segmentTimeout); segmentTimeout = null; } }
@@ -556,10 +556,21 @@ async function playSegment(ayah, surahN) {
     segmentTimeout = setTimeout(finish, Math.max(5000, (t.end - t.start + 10) * 1000 / Math.max(state.speed, 0.5)));
   });
 }
+function minshawiUrl(ayah) { return `https://cdn.islamic.network/quran/audio/128/ar.minshawi/${ayah.g}.mp3`; }
+async function ayahFallback(ayah, surahN) {
+  if (!usesSurahAudio(surahN)) return false;
+  try { return (await getAyahTiming(ayah, surahN)).fallback; } catch (e) { return false; }
+}
 function playSingle(ayah, surahN) {
   if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
   if (usesSurahAudio(surahN)) {
-    return playSegment(ayah, surahN).catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
+    return ayahFallback(ayah, surahN).then(fb => {
+      if (!fb) return playSegment(ayah, surahN);
+      toast('هذه الآية بصوت المنشاوي، غير موجودة بصوت رفعت', 2200);
+      audio.src = minshawiUrl(ayah); audio.dataset.src = audio.src;
+      audio.playbackRate = state.speed;
+      return audio.play();
+    }).catch(() => toast('تعذّر تشغيل الصوت، تحقق من الاتصال'));
   }
   audio.src = audioUrl(ayah, surahN); audio.dataset.src = audio.src;
   audio.playbackRate = state.speed;
@@ -569,7 +580,17 @@ function playSingle(ayah, surahN) {
 function playOnce(ayah, surahN, retried) {
   if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
   if (usesSurahAudio(surahN)) {
-    return playSegment(ayah, surahN).catch(() => {
+    return ayahFallback(ayah, surahN).then(fb => {
+      if (!fb) return playSegment(ayah, surahN);
+      return new Promise(resolve => {
+        const done = () => { audio.onended = null; audio.onerror = null; resolve(); };
+        audio.onended = done; audio.onerror = done;
+        audio.src = minshawiUrl(ayah); audio.dataset.src = audio.src;
+        audio.playbackRate = state.speed;
+        audio.play().catch(() => done());
+        setTimeout(done, 180000);
+      });
+    }).catch(() => {
       if (!retried) return new Promise(res => setTimeout(() => playOnce(ayah, surahN, true).then(res), 400));
       toast('الصوت غير متاح الآن');
     });
@@ -1001,7 +1022,7 @@ function openSettings() {
       ${Object.entries(RECITERS).map(([k, v]) =>
         `<button class="chip ${k === 'abdulbasit' ? 'rec-small ' : ''}${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
     </div>
-    <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">رفعت متاح في السور ذات توقيتات الآيات الكاملة، وغيرها يعمل المنشاوي بدلًا منه.</div>
+    <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">رفعت متاح في 36 سورة، والآية غير الموجودة بصوته تعمل بصوت المنشاوي بدلًا منه.</div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
     <div class="tools" style="justify-content:flex-start">
       <button class="bigbtn small" id="dlAllSettings">⬇️ تنزيل للاستخدام بدون نت</button></div>
