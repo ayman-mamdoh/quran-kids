@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network وMP3Quran: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v15';
+const SHELL = 'qk-shell-v16';
 const BOOK = 'qk-book-v2'; // v2: نسخة PDF مهيأة للعرض السريع (linearized) // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا

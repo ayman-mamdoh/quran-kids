@@ -2,10 +2,10 @@
 const RECITERS = {
   alafasy:   { id: 'ar.alafasy', name: 'مشاري العفاسي',   q: 64 },
   husary:    { id: 'ar.husary', name: 'محمود خليل الحصري', q: 64 },
-  abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', q: 64 },
+  abdulbasit:{ id: 'ar.abdulbasitmurattal', name: 'عبد الباسط', q: 64 },
+  tablawi:   { name: 'محمد الطبلاوي', code: 'muhammad-tablawi/r1', surahBase: 'https://server12.mp3quran.net/tblawi/' },
   minshawi:  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', q: 128 },
-  mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
-  tablawi:   { name: 'محمد الطبلاوي', code: 'muhammad-tablawi/r1', surahBase: 'https://server12.mp3quran.net/tblawi/' }
+  mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' }
 };
 const AUDIO_CACHE = 'qk-audio-v1'; const SECTIONS=[{id:'amma',title:'باب جزء عمّ',short:'جزء عمّ',file:'data/quran.json',surahs:38,ayahs:571},{id:'tabarak',title:'باب جزء تبارك',short:'جزء تبارك',file:'data/tabarak.json',surahs:11,ayahs:431},{id:'qadsamia',title:'باب جزء قد سمع',short:'جزء قد سمع',file:'data/qadsamia.json',surahs:9,ayahs:137},{id:'rest',title:'باب باقي القرآن',short:'باقي القرآن',file:'data/rest.json',surahs:56,ayahs:5097,lite:true}]; function sectionById(id){return SECTIONS.find(function(s){return s.id===id;})||SECTIONS[0];} function sectionOfSurah(n){if(n>=67&&n<=77)return 'tabarak';if(n>=58&&n<=66)return 'qadsamia';if(n>=2&&n<=57)return 'rest';return 'amma';} function sectionDoneCount(sec){var c=0;for(var k in state.done){if(state.done[k]&&sectionOfSurah(+k)===sec.id)c++;}return c;} async function loadSection(id){var sec=sectionById(id);state.section=sec.id;try{localStorage.setItem('qk.section',sec.id);}catch(e){} if(state.dataBySection[sec.id]){state.data=state.dataBySection[sec.id];return state.data;} var r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);var d=await r.json();state.dataBySection[sec.id]=d;state.data=d;return d;} function mountSectionTabs(){var host=document.createElement('div');host.className='sect-tabs';host.setAttribute('role','tablist');SECTIONS.forEach(function(sec){var b=document.createElement('button');b.className='sect-tab'+(state.section===sec.id?' on':'');b.setAttribute('role','tab');b.innerHTML='<span class="sect-tab-title">'+sec.title+'</span><span class="sect-tab-meta">'+sectionDoneCount(sec)+' من '+sec.surahs+' سورة · '+sec.ayahs+' آية</span>';b.onclick=async function(){if(state.section===sec.id)return;b.disabled=true;b.querySelector('.sect-tab-meta').textContent='جارٍ فتح الباب…';try{await loadSection(sec.id);stopAll();renderHome();window.scrollTo(0,0);}catch(e){b.disabled=false;toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');}};host.appendChild(b);});var anchor=app.querySelector('.sect-title');if(anchor)anchor.parentNode.insertBefore(host,anchor);else app.appendChild(host);var st=app.querySelector('.sect-title');if(st){var cur=sectionById(state.section);st.innerHTML=cur.title+' <span>'+sectionDoneCount(cur)+' من '+cur.surahs+' سورة</span>';}}
 /* اسم كاش الصوت — يطابق AUDIO في sw.js، ولا يتغير حتى لا يضيع الصوت المنزَّل */
@@ -978,7 +978,7 @@ function openSettings() {
     <div style="font-weight:800;color:#4a6a86;margin:10px 0 6px">القارئ</div>
     <div class="tools" style="justify-content:flex-start">
       ${Object.entries(RECITERS).map(([k, v]) =>
-        `<button class="chip ${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
+        `<button class="chip ${k === 'abdulbasit' ? 'rec-small ' : ''}${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
     </div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
     <div class="tools" style="justify-content:flex-start">

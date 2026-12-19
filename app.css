@@ -192,6 +192,7 @@ body::before{
   font-weight:800;font-size:14px;color:var(--ink-soft);box-shadow:0 4px 0 rgba(27,53,80,.08);cursor:pointer
 }
 .chip.on{background:var(--sun);color:#6b4c00;box-shadow:0 4px 0 var(--sun-d)}
+.chip.rec-small{font-size:12px;padding:7px 10px;white-space:nowrap}
 .dots{display:flex;direction:rtl;gap:6px;justify-content:center;margin-top:12px;flex-wrap:wrap}
 .dots i{width:9px;height:9px;border-radius:50%;background:#cfe6f5}
 .dots i.on{background:var(--sky-d);transform:scale(1.25)}
