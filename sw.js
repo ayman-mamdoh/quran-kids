@@ -3,7 +3,8 @@
    - الصوت من cdn.islamic.network: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v11';
+const SHELL = 'qk-shell-v12';
+const BOOK = 'qk-book-v1'; // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
 const CORE = [
@@ -26,7 +27,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== SHELL && k !== AUDIO && k !== TAFSIR).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== SHELL && k !== AUDIO && k !== TAFSIR && k !== BOOK).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -96,6 +97,21 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   if (isAudio(url)) { e.respondWith(audioResponse(req, url)); return; }
+  // كتاب قيم القرآن وبياناته وعارض PDF: كاش أولًا فيعمل بدون نت بعد أول فتح
+  if ((url.origin === location.origin && /\/data\/qiyam-(al)?quran\.(pdf|json)$|\/data\/qiyam-index\.json$/.test(url.pathname)) ||
+      url.hostname === 'cdnjs.cloudflare.com') {
+    e.respondWith((async () => {
+      const cache = await caches.open(BOOK);
+      const hit = await cache.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && (res.status === 200 || res.type === 'opaque')) {
+        try { await cache.put(req, res.clone()); } catch (err) { }
+      }
+      return res;
+    })());
+    return;
+  }
   if (url.origin !== location.origin) return;
   // لا نتدخل في طلب ملف العامل نفسه حتى تصل التحديثات
   if (url.pathname.endsWith('/sw.js')) return;

@@ -282,3 +282,18 @@ body.tafsir-open{padding-bottom:52dvh}
 .tafsir-body .taf-loading{color:var(--ink-soft);text-align:center;padding-top:24px}
 .ayah .tafbtn{background:#fff3d6;color:#8d6e1f}
 .mgroup .tafbtn{border:0;border-radius:999px;padding:4px 12px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;margin-inline-start:8px}
+
+/* قيم القرآن */
+.qiyam-home{display:block;width:100%;text-align:right;background:linear-gradient(135deg,#fff8e1,#ffecb3);border:2px solid #f9a825;border-radius:18px;padding:16px;margin:14px 0;cursor:pointer;font-family:inherit}
+.qiyam-home-t{display:block;font-size:22px;font-weight:900;color:#6d4c00}
+.qiyam-home-s{display:block;margin-top:4px;font-size:14px;font-weight:700;color:#8d6e1f}
+.qiyam-sub{text-align:center;font-weight:800;color:#4a6a86;margin:4px 0 12px}
+.qiyam-search{width:100%;box-sizing:border-box;padding:13px 16px;border:2px solid #b3d9f2;border-radius:14px;font-family:inherit;font-size:17px;font-weight:700;margin-bottom:10px}
+.qiyam-ch{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:right;background:#fff;border:2px solid #e3f0fa;border-radius:14px;padding:13px 16px;margin:7px 0;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800;color:#24425e}
+.qiyam-ch.resume-ch{background:#e8f5e9;border-color:#81c784}
+.qiyam-pg{flex:none;font-size:13px;color:#4a6a86;background:#eef6fd;border-radius:999px;padding:3px 10px}
+.qiyam-snip{font-size:14px;font-weight:700;color:#4a6a86;line-height:1.7}
+.qiyam-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 12px}
+.qiyam-pglbl{font-weight:900;color:#4a6a86}
+.qiyam-wrap{text-align:center;min-height:300px}
+.qiyam-canvas{max-width:100%;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(36,66,94,.18)}

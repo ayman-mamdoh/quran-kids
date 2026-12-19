@@ -102,6 +102,8 @@ function renderHome() {
       <button class="go">تابع ▶</button>
     </div>` : ''}
   ${dlAllBoxHtml()}
+  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
+    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
     <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
   <div class="grid">
     ${surahs.map((s, i) => `
@@ -121,6 +123,7 @@ function renderHome() {
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
   bindDlAll();
+  const qh = $('#qiyamHome'); if (qh) qh.onclick = renderQiyamHome;
 }
 
 /* ---------------- شاشة السورة ---------------- */
@@ -948,6 +951,114 @@ function openSettings() {
       toast('من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»', 5000);
     }
   };
+}
+
+
+/* ---------------- قيم القرآن (الكتاب) ---------------- */
+let qiyamIndex = null, qiyamPdf = null, qiyamPage = 1, qiyamRenderTask = null;
+async function loadQiyamIndex() {
+  if (qiyamIndex) return qiyamIndex;
+  const r = await fetch('data/qiyam-index.json', { cache: 'force-cache' });
+  if (!r.ok) throw new Error('qiyam-index');
+  qiyamIndex = await r.json();
+  return qiyamIndex;
+}
+function normAr(s) {
+  return (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+}
+async function renderQiyamHome() {
+  stopAll();
+  app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
+    <h2>📚 قيم القرآن</h2><span style="width:42px"></span></div>
+    <p class="qiyam-sub">دراسة في الألفاظ والسياق — إعداد أيمن ممدوح إمام · 41 فصلًا في قيم القرآن</p>
+    <input id="qSearch" class="qiyam-search" type="search" placeholder="ابحث في الكتاب… (مثال: الصبر)">
+    <div id="qResults"></div>
+    <div class="sect-title"><span class="dot"></span> فصول الكتاب</div>
+    <div id="qChapters"><p class="hint">جارٍ تحميل فهرس الكتاب…</p></div>`;
+  $('#qBack').onclick = () => { renderHome(); window.scrollTo(0, 0); };
+  let idx;
+  try { idx = await loadQiyamIndex(); }
+  catch (e) { $('#qChapters').innerHTML = '<p class="hint">تعذّر تحميل الكتاب، تحقق من الاتصال ثم أعد المحاولة.</p>'; return; }
+  const lastPage = parseInt(localStorage.getItem('qk.qiyamPage') || '0', 10);
+  $('#qChapters').innerHTML =
+    (lastPage > 1 ? `<button class="qiyam-ch resume-ch" data-pdfpage="${lastPage}">▶ تابع القراءة من صفحة ${lastPage - 1}</button>` : '') +
+    idx.chapters.map(c =>
+      `<button class="qiyam-ch" data-pdfpage="${c.pdfPage}"><span>${esc(c.title)}</span><span class="qiyam-pg">ص ${c.page}</span></button>`).join('');
+  app.querySelectorAll('[data-pdfpage]').forEach(b => b.onclick = () => openQiyamPage(+b.dataset.pdfpage));
+  const inp = $('#qSearch');
+  inp.oninput = () => {
+    const q = normAr(inp.value);
+    const box = $('#qResults');
+    if (q.length < 3) { box.innerHTML = ''; return; }
+    const hits = [];
+    idx.pageText.forEach((t, i) => {
+      const nt = normAr(t); const at = nt.indexOf(q);
+      if (at >= 0 && hits.length < 30) hits.push({ pdfPage: i + 1, printed: i, snip: t.slice(Math.max(0, at - 40), at + q.length + 60) });
+    });
+    box.innerHTML = hits.length
+      ? `<div class="sect-title"><span class="dot"></span> نتائج البحث (${hits.length}${hits.length === 30 ? '+' : ''})</div>` +
+        hits.map(h => `<button class="qiyam-ch" data-hit="${h.pdfPage}"><span class="qiyam-snip">…${esc(h.snip)}…</span><span class="qiyam-pg">ص ${h.printed}</span></button>`).join('')
+      : '<p class="hint">لا نتائج لهذه الكلمة في الكتاب.</p>';
+    box.querySelectorAll('[data-hit]').forEach(b => b.onclick = () => openQiyamPage(+b.dataset.hit));
+  };
+  window.scrollTo(0, 0);
+}
+function loadPdfJs() {
+  return new Promise((resolve, reject) => {
+    if (window.pdfjsLib) return resolve(window.pdfjsLib);
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      resolve(window.pdfjsLib);
+    };
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+async function openQiyamPage(pdfPage) {
+  qiyamPage = Math.min(Math.max(1, pdfPage), 374);
+  app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
+    <h2>قيم القرآن</h2><span style="width:42px"></span></div>
+    <div class="qiyam-nav">
+      <button class="bigbtn small" id="qPrev">◀ التالية</button>
+      <span id="qPageLbl" class="qiyam-pglbl"></span>
+      <button class="bigbtn small" id="qNext">السابقة ▶</button>
+    </div>
+    <div id="qCanvasWrap" class="qiyam-wrap"><p class="hint">جارٍ تحميل الكتاب…</p></div>
+    <p class="hint">النص الأصلي للكتاب كما هو. بعد أول فتح يعمل بدون نت.</p>`;
+  $('#qBack').onclick = renderQiyamHome;
+  $('#qPrev').onclick = () => { if (qiyamPage < 374) { qiyamPage++; drawQiyamPage(); } };
+  $('#qNext').onclick = () => { if (qiyamPage > 1) { qiyamPage--; drawQiyamPage(); } };
+  window.scrollTo(0, 0);
+  try {
+    const lib = await loadPdfJs();
+    if (!qiyamPdf) qiyamPdf = await lib.getDocument('data/qiyam-alquran.pdf').promise;
+    drawQiyamPage();
+  } catch (e) {
+    $('#qCanvasWrap').innerHTML = `<p class="hint">تعذّر فتح عارض الكتاب. يمكنك فتح الملف مباشرة:
+      <a href="data/qiyam-alquran.pdf#page=${qiyamPage}" target="_blank" rel="noopener">قيم القرآن PDF</a></p>`;
+  }
+}
+async function drawQiyamPage() {
+  const wrap = $('#qCanvasWrap'); if (!wrap || !qiyamPdf) return;
+  try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
+  const lbl = $('#qPageLbl');
+  if (lbl) lbl.textContent = `صفحة ${Math.max(0, qiyamPage - 1)} من 373`;
+  const page = await qiyamPdf.getPage(qiyamPage);
+  const width = Math.min(wrap.clientWidth || 360, 820);
+  const vp1 = page.getViewport({ scale: 1 });
+  const scale = (width / vp1.width) * Math.min(window.devicePixelRatio || 1, 2);
+  const vp = page.getViewport({ scale });
+  let canvas = wrap.querySelector('canvas');
+  if (!canvas) { wrap.innerHTML = ''; canvas = document.createElement('canvas'); canvas.className = 'qiyam-canvas'; wrap.appendChild(canvas); }
+  canvas.width = vp.width; canvas.height = vp.height;
+  canvas.style.width = width + 'px'; canvas.style.height = (vp.height / Math.min(window.devicePixelRatio || 1, 2)) + 'px';
+  if (qiyamRenderTask) { try { qiyamRenderTask.cancel(); } catch (e) { } }
+  qiyamRenderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+  try { await qiyamRenderTask.promise; } catch (e) { /* أُلغي لصفحة أحدث */ }
 }
 
 /* ---------------- تشغيل ---------------- */
