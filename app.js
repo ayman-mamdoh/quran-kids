@@ -221,6 +221,9 @@ function renderHome() {
     <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
+  <div class="sect-title"><span class="dot"></span> الكتاب</div>
+  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
+    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
   <div class="icon-row">
     <button class="icon-tile prayer-home" id="prayerHome"><span class="it-ic">🕌</span><span class="it-t">المواقيت والقبلة</span></button>
@@ -243,9 +246,6 @@ function renderHome() {
     </div>` : ''}
   <div class="sect-title"><span class="dot"></span> أبواب القرآن <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">اضغط بابًا ليفتح</span></div>
   <div id="qdoors" class="qdoors"></div>
-  <div class="sect-title"><span class="dot"></span> الكتاب</div>
-  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
-    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
     التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
