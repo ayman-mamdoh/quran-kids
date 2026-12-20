@@ -34,7 +34,9 @@ const state = {
   gapSec: parseInt(localStorage.getItem('qk.gap') || '3', 10),
   trace: { byWord: true, wi: 0, color: '#2e7d32', width: 16, erasing: false },
   done: JSON.parse(localStorage.getItem('qk.done') || '{}'),
-  last: parseInt(localStorage.getItem('qk.last') || '0', 10)
+  last: parseInt(localStorage.getItem('qk.last') || '0', 10),
+  lastAyah: (() => { try { const v = JSON.parse(localStorage.getItem('qk.lastAyah') || 'null'); return (v && v.surah && v.ayah) ? v : null; } catch (e) { return null; } })(),
+  focusAyah: null, pendingAyahScroll: false
 };
 
 if (!RECITERS[state.reciter]) state.reciter = 'alafasy';
@@ -44,6 +46,15 @@ const audio = new Audio();
 audio.preload = 'auto';
 
 function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
+function saveLastAyah(surahN, ayahI) {
+  if (!surahN || !ayahI) return;
+  const name = (state.surah && state.surah.n === surahN) ? state.surah.name
+    : (state.lastAyah && state.lastAyah.surah === surahN ? state.lastAyah.name : '');
+  state.lastAyah = { surah: surahN, ayah: ayahI, name: name || '' };
+  state.focusAyah = state.lastAyah;
+  state.last = surahN;
+  try { save('lastAyah', state.lastAyah); save('last', surahN); } catch (e) { }
+}
 function audioUrl(ayah, surahN) {
   const r = reciterAvailable(surahN) ? RECITERS[state.reciter] : RECITERS.minshawi;
   if (r.localSurahs && r.localSurahs.includes(surahN)) return 'data/refaat/' + String(surahN).padStart(3, '0') + '.mp3';
@@ -209,7 +220,10 @@ function mountDoors(){
 /* ---------------- الصفحة الرئيسية ---------------- */
 function renderHome() {
   const surahs = state.data.surahs;
-  const last = surahs.find(s => s.n === state.last);
+  const lastAyah = state.lastAyah;
+  const last = lastAyah
+    ? (surahs.find(s => s.n === lastAyah.surah) || { n: lastAyah.surah, name: lastAyah.name || '' })
+    : surahs.find(s => s.n === state.last);
   const doneCount = surahs.filter(s => state.done[s.n]).length;
   app.innerHTML = `
   <div class="hero">
@@ -241,7 +255,7 @@ function renderHome() {
   </div>
   <div class="sect-title"><span class="dot"></span> القرآن والحفظ</div>
   ${last ? `<div class="resume" id="resume">
-      <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
+      <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}${lastAyah && lastAyah.surah === last.n ? ` — الآية ${lastAyah.ayah}` : ''}</div></div>
       <button class="go">تابع ▶</button>
     </div>` : ''}
   <div class="sect-title"><span class="dot"></span> أبواب القرآن <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">اضغط بابًا ليفتح</span></div>
@@ -252,7 +266,12 @@ function renderHome() {
   </p>`;
   mountDoors();
   const r = $('#resume');
-  if (r) r.onclick = () => openSurah(state.last);
+  if (r) r.onclick = async () => {
+    const target = state.lastAyah;
+    const n = target ? target.surah : state.last;
+    try { await loadSection(sectionOfSurah(n)); } catch (e) { toast('تعذّر تحميل السورة، تحقق من الاتصال'); return; }
+    openSurah(n, undefined, target ? target.ayah : null);
+  };
   const hs = $('#homeSettings'); if (hs) hs.onclick = openSettings;
   const qh = $('#qiyamHome'); if (qh) { qh.onclick = renderQiyamHome; qh.addEventListener('pointerdown', preloadQiyamBook); }
   const ph = $('#prayerHome'); if (ph) ph.onclick = renderPrayer;
@@ -272,15 +291,44 @@ const MODES = [
   { id: 'mean', label: 'معاني', ic: '💡' }
 ];
 
-function openSurah(n, mode) {
+function openSurah(n, mode, ayahI) {
   state.surah = state.data.surahs.find(s => s.n === n);
+  if (!state.surah) return;
   state.mode = mode || state.mode || 'read';
   if (isLite() && !['read','listen','mean'].includes(state.mode)) state.mode = 'read';
   state.trace.wi = 0;
   state.last = n; save('last', n);
+  if (ayahI && state.surah.ayahs.some(a => a.i === ayahI)) {
+    saveLastAyah(n, ayahI);
+    state.pendingAyahScroll = true;
+  } else if (!state.focusAyah || state.focusAyah.surah !== n) {
+    state.focusAyah = (state.lastAyah && state.lastAyah.surah === n) ? state.lastAyah : null;
+    state.pendingAyahScroll = false;
+  }
+  const scrollToAyah = state.pendingAyahScroll;
   stopAll();
   renderSurah();
-  window.scrollTo({ top: 0 });
+  if (!scrollToAyah) window.scrollTo({ top: 0 });
+}
+function applyFocusAyah() {
+  const f = state.focusAyah, s = state.surah;
+  if (!f || !s || f.surah !== s.n) return;
+  if (state.mode === 'listen' || state.mode === 'repeat') {
+    const idx = s.ayahs.findIndex(a => a.i === f.ayah);
+    if (idx >= 0) setNow(idx);
+    const player = $('#player');
+    if (player) {
+      player.classList.add('now');
+      if (state.pendingAyahScroll) setTimeout(() => player.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  } else if (state.mode === 'read' || state.mode === 'mean') {
+    const el = app.querySelector(`[data-ayah="${f.ayah}"]`);
+    if (el) {
+      el.classList.add('now');
+      if (state.pendingAyahScroll) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  }
+  state.pendingAyahScroll = false;
 }
 
 function renderSurah() {
@@ -314,6 +362,7 @@ function renderPane() {
   else if (state.mode === 'write') p.innerHTML = writeHTML();
   else p.innerHTML = meanHTML();
   bindPane();
+  applyFocusAyah();
 }
 
 function basmalaHTML() {
@@ -411,7 +460,7 @@ function meanHTML() {
       else groups.push({ m: w.m, t: [w.t] });
     });
     return `
-    <div class="mgroup">الآية ${a.i} <button class="play tafbtn" data-tafsir="${a.i}">📚 التفسير والترجمة</button></div>
+    <div class="mgroup" data-ayah="${a.i}">الآية ${a.i} <button class="play tafbtn" data-tafsir="${a.i}">📚 التفسير والترجمة</button></div>
     ${groups.map(g => `
       <div class="mrow">
         <div class="mw">${g.t.map(esc).join(' ')}</div>
@@ -434,19 +483,24 @@ function bindPane() {
       app.querySelectorAll('.word.sel').forEach(x => x.classList.remove('sel'));
       w.classList.add('sel');
       const a = s.ayahs.find(x => x.i === +w.dataset.ayah);
+      saveLastAyah(s.n, a.i);
       showWord(a, +w.dataset.w);
     });
     app.querySelectorAll('[data-tafsir]').forEach(b => b.onclick = () => {
-      openTafsir(s.ayahs.find(x => x.i === +b.dataset.tafsir));
+      const a = s.ayahs.find(x => x.i === +b.dataset.tafsir);
+      saveLastAyah(s.n, a.i);
+      openTafsir(a);
     });
     app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
       const a = s.ayahs.find(x => x.i === +b.dataset.play);
+      saveLastAyah(s.n, a.i);
       stopAll();
       b.textContent = '⏸ يعمل';
       playSingle(a, s.n).then(() => { b.textContent = '🔊 استمع'; });
     });
     app.querySelectorAll('[data-bookmark]').forEach(b => b.onclick = () => {
       const a = s.ayahs.find(x => x.i === +b.dataset.bookmark);
+      saveLastAyah(s.n, a.i);
       const on = toggleBookmark(s, a);
       b.textContent = on ? '🔖 محفوظة' : '🔖 احفظ';
       toast(on ? 'حُفظت العلامة المرجعية 🔖' : 'أُزيلت العلامة');
@@ -468,11 +522,12 @@ function bindPane() {
       audio.playbackRate = state.speed;
       pane.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b));
     });
+    if (!state.focusAyah || state.focusAyah.surah !== s.n) nowIdx = 0;
     $('#playBtn').onclick = togglePlay;
     $('#prev').onclick = () => { stopAll(); setNow(Math.max(0, nowIdx - 1)); };
     $('#next').onclick = () => { stopAll(); setNow(Math.min(s.ayahs.length - 1, nowIdx + 1)); };
     $('#dl').onclick = downloadSurah;
-    $('#playerTafsir').onclick = () => openTafsir(s.ayahs[nowIdx]);
+    $('#playerTafsir').onclick = () => { saveLastAyah(s.n, s.ayahs[nowIdx].i); openTafsir(s.ayahs[nowIdx]); };
     audio.playbackRate = state.speed;
   }
 
@@ -480,7 +535,9 @@ function bindPane() {
 
   if (state.mode === 'mean') {
     app.querySelectorAll('[data-tafsir]').forEach(b => b.onclick = () => {
-      openTafsir(s.ayahs.find(x => x.i === +b.dataset.tafsir));
+      const a = s.ayahs.find(x => x.i === +b.dataset.tafsir);
+      saveLastAyah(s.n, a.i);
+      openTafsir(a);
     });
   }
 }
@@ -499,7 +556,7 @@ function showWord(a, wi) {
     </div>`;
   $('#sheet').classList.remove('hidden');
   const h = $('#hearAyah');
-  if (h) h.onclick = () => { stopAll(); playSingle(a, s.n); };
+  if (h) h.onclick = () => { saveLastAyah(state.surah.n, a.i); stopAll(); playSingle(a, state.surah.n); };
   const wt = $('#wordTafsir');
   if (wt) wt.onclick = () => { $('#sheet').classList.add('hidden'); openTafsir(a); };
 }
@@ -625,6 +682,7 @@ function setNow(i) {
   nowIdx = i;
   const s = state.surah;
   const a = s.ayahs[i];
+  if (a) saveLastAyah(s.n, a.i);
   const ptxt = $('#ptxt');
   if (ptxt) {
     ptxt.textContent = a.text;
@@ -678,6 +736,7 @@ async function ayahFallback(ayah, surahN) {
   try { return (await getAyahTiming(ayah, surahN)).fallback; } catch (e) { return false; }
 }
 function playSingle(ayah, surahN) {
+  saveLastAyah(surahN, ayah.i);
   if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
   if (usesSurahAudio(surahN)) {
     return ayahFallback(ayah, surahN).then(fb => {
@@ -2102,9 +2161,7 @@ async function loadAllSurahs(){
 }
 async function gotoAyah(surahN,ayahI){
   try{await loadSection(sectionOfSurah(surahN));}catch(e){toast('تعذّر تحميل السورة، تحقق من الاتصال');return;}
-  state.mode='read';openSurah(surahN,'read');
-  setTimeout(()=>{const el=app.querySelector(`.ayah[data-ayah="${ayahI}"]`);
-    if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('now');setTimeout(()=>el.classList.remove('now'),2600);}},80);
+  state.mode='read';openSurah(surahN,'read',ayahI);
 }
 function renderSearch(tab){
   tab=tab||'search';
