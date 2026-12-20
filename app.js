@@ -124,6 +124,7 @@ function renderHome() {
       <h1>تعليم القرآن</h1>
       <p>قراءة وتلاوة وحفظ وتفسير بإذن الله</p>
     </div>
+    <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
@@ -138,7 +139,6 @@ function renderHome() {
       <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
       <button class="go">تابع ▶</button>
     </div>` : ''}
-  ${dlAllBoxHtml()}
     <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
   <div class="grid">
     ${surahs.map((s, i) => `
@@ -160,7 +160,7 @@ function renderHome() {
   app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
-  bindDlAll();
+  const hs = $('#homeSettings'); if (hs) hs.onclick = openSettings;
   const qh = $('#qiyamHome'); if (qh) { qh.onclick = renderQiyamHome; qh.addEventListener('pointerdown', preloadQiyamBook); }
   const ph = $('#prayerHome'); if (ph) ph.onclick = renderPrayer;
   const hh = $('#hijriHome'); if (hh) hh.onclick = () => renderHijri();
@@ -1039,9 +1039,7 @@ function openSettings() {
     </div>
     <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">رفعت متاح في 36 سورة، والآية غير الموجودة بصوته تعمل بصوت المنشاوي بدلًا منه.</div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
-    <div class="tools" style="justify-content:flex-start">
-      <button class="bigbtn small" id="dlAllSettings">⬇️ تنزيل للاستخدام بدون نت</button></div>
-    <div id="dlAllSettingsStatus" style="font-weight:800;color:#4a6a86;margin-top:6px"></div>
+    ${dlAllBoxHtml()}
     <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
     </div>
     <div class="note">
