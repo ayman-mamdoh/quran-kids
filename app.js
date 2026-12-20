@@ -1200,6 +1200,7 @@ async function renderQiyamHome() {
   preloadQiyamBook();
   app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
     <h2>📚 قيم القرآن</h2><span style="width:42px"></span></div>
+    <img class="qiyam-cover" src="data/qiyam-cover.jpg" alt="غلاف كتاب قيم القرآن">
     <p class="qiyam-sub">دراسة في الألفاظ والسياق — إعداد أيمن ممدوح إمام · 41 فصلًا في قيم القرآن</p>
     <input id="qSearch" class="qiyam-search" type="search" placeholder="ابحث في الكتاب… (مثال: الصبر)">
     <div id="qResults"></div>
@@ -1248,42 +1249,38 @@ async function openQiyamPage(pdfPage) {
       <span id="qPageLbl" class="qiyam-pglbl"></span>
       <button class="bigbtn small" id="qNext">السابقة ▶</button>
     </div>
-    <div id="qCanvasWrap" class="qiyam-wrap"></div>
-    <p class="hint">النص الأصلي للكتاب كما هو. بعد أول فتح يعمل بدون نت.
+    <div id="qCanvasWrap" class="qiyam-wrap"><button class="qiyam-tap tap-next" id="qTapNext" aria-label="الصفحة التالية"></button><button class="qiyam-tap tap-prev" id="qTapPrev" aria-label="الصفحة السابقة"></button></div>
+    <p class="hint">قلّب بالسحب أو اضغط يمين/يسار الصفحة. النص الأصلي كما هو، وبعد أول فتح يعمل بدون نت.
       <a href="data/qiyam-alquran.pdf#page=${qiyamPage}" target="_blank" rel="noopener">فتح بملء الشاشة</a></p>`;
   $('#qBack').onclick = renderQiyamHome;
-  $('#qPrev').onclick = () => { if (qiyamPage < 374) { qiyamPage++; drawQiyamPage(); } };
-  $('#qNext').onclick = () => { if (qiyamPage > 1) { qiyamPage--; drawQiyamPage(); } };
+  const flip = d => { const n = Math.min(374, Math.max(1, qiyamPage + d)); if (n !== qiyamPage) { qiyamPage = n; drawQiyamPage(d); } };
+  $('#qPrev').onclick = () => flip(1); $('#qNext').onclick = () => flip(-1);
+  $('#qTapNext').onclick = () => flip(1); $('#qTapPrev').onclick = () => flip(-1);
+  let tx = null; const wrapEl = $('#qCanvasWrap');
+  wrapEl.addEventListener('touchstart', e => { tx = e.changedTouches[0].clientX; }, { passive: true });
+  wrapEl.addEventListener('touchend', e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 45) flip(dx > 0 ? 1 : -1); }, { passive: true });
   window.scrollTo(0, 0);
   drawQiyamPage();
 }
-function drawPdfFrame(wrap, file, page, title) {
+function drawPdfFrame(wrap, file, page, title, dir) {
   if (!wrap) return;
-  let frame = wrap.querySelector('iframe');
-  const hash = `#page=${page}&toolbar=0&navpanes=0&view=FitH`;
-  if (!frame) {
-    wrap.innerHTML = '<div class="qiyam-loading">⏳ جارٍ فتح الصفحة…</div>';
-    frame = document.createElement('iframe');
-    frame.className = 'qiyam-frame';
-    frame.title = title;
-    frame.onload = () => { const l = wrap.querySelector('.qiyam-loading'); if (l) l.remove(); frame.dataset.loaded = '1'; };
-    wrap.appendChild(frame);
-    frame.src = file + hash;
-    return;
-  }
-  // التنقل بين الصفحات بتغيير العنوان فقط دون إعادة تحميل ملف الكتاب
-  let navigated = false;
-  try {
-    if (frame.dataset.loaded && frame.contentWindow) { frame.contentWindow.location.hash = hash; navigated = true; }
-  } catch (e) { }
-  if (!navigated) frame.src = file + hash;
+  // إعادة إنشاء العارض عند كل تقليب: تغيير hash وحده لا يقلّب في عارضات الهاتف
+  wrap.querySelectorAll('iframe,.qiyam-loading').forEach(el => el.remove());
+  const load = document.createElement('div'); load.className = 'qiyam-loading'; load.textContent = '⏳ جارٍ فتح الصفحة…'; wrap.appendChild(load);
+  const frame = document.createElement('iframe');
+  frame.className = 'qiyam-frame' + (dir ? (dir > 0 ? ' flip-next' : ' flip-prev') : '');
+  frame.title = title;
+  frame.onload = () => load.remove();
+  wrap.appendChild(frame);
+  frame.src = `${file}?flip=${page}#page=${page}&toolbar=0&navpanes=0&view=FitH`;
 }
-function drawQiyamPage() {
+function drawQiyamPage(dir) {
   const wrap = $('#qCanvasWrap'); if (!wrap) return;
   try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
   const lbl = $('#qPageLbl');
   if (lbl) lbl.textContent = `صفحة ${Math.max(0, qiyamPage - 1)} من 373`;
-  drawPdfFrame(wrap, 'data/qiyam-alquran.pdf', qiyamPage, 'قيم القرآن');
+  drawPdfFrame(wrap, 'data/qiyam-alquran.pdf', qiyamPage, 'قيم القرآن', dir);
+  const pv = $('#qPrev'), nx = $('#qNext'); if (pv) pv.disabled = qiyamPage >= 374; if (nx) nx.disabled = qiyamPage <= 1;
 }
 /* جدول الحصيلة الكامل: PDF صفحتان يظهر مباشرة بعارض المتصفح الأصلي */
 let qiyamTablePage = 1;

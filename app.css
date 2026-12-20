@@ -472,3 +472,12 @@ body.dark .msg-card-text{color:#fff}
 body.dark .card.c1,body.dark .card.c2,body.dark .card.c3,body.dark .card.c4,body.dark .card.c5{background:#16283c}
 body.dark .chip{background:#1b324a;color:#cfe3f2;border-color:#2c4d6b}
 body.dark .chip.on{background:var(--sky-d);color:#06283d}
+
+.qiyam-cover{display:block;width:min(260px,72vw);margin:8px auto 4px;border-radius:8px;box-shadow:0 10px 28px rgba(20,30,80,.35)}
+.qiyam-tap{position:absolute;top:0;bottom:0;width:18%;z-index:3;background:transparent;border:0;cursor:pointer}
+.tap-next{left:0}.tap-prev{right:0}
+@keyframes flipNext{from{transform:perspective(900px) rotateY(-14deg);opacity:.35}to{transform:none;opacity:1}}
+@keyframes flipPrev{from{transform:perspective(900px) rotateY(14deg);opacity:.35}to{transform:none;opacity:1}}
+.flip-next{animation:flipNext .38s ease;transform-origin:right center}
+.flip-prev{animation:flipPrev .38s ease;transform-origin:left center}
+.qiyam-nav button:disabled{opacity:.35}

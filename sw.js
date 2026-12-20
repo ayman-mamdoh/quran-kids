@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network وMP3Quran: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v24';
+const SHELL = 'qk-shell-v25';
 const BOOK = 'qk-book-v2'; // v2: نسخة PDF مهيأة للعرض السريع (linearized) // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
@@ -112,10 +112,11 @@ self.addEventListener('fetch', e => {
 
   if (isAudio(url)) { e.respondWith(audioResponse(req, url)); return; }
   // كتاب قيم القرآن وبياناته وعارض PDF: كاش أولًا فيعمل بدون نت بعد أول فتح
-  if ((url.origin === location.origin && /\/data\/qiyam-[\w-]+\.(pdf|json|xlsx)$/.test(url.pathname))) {
+  if ((url.origin === location.origin && /\/data\/qiyam-[\w-]+\.(pdf|json|xlsx|jpg)$/.test(url.pathname))) {
     e.respondWith((async () => {
       const cache = await caches.open(BOOK);
-      const hit = await cache.match(req, { ignoreVary: true });
+      const key = url.origin + url.pathname;
+      const hit = await cache.match(key, { ignoreVary: true });
       if (hit) {
         const range = req.headers.get('range');
         if (range && hit.status === 200) return rangeResponse(hit, range);
@@ -123,7 +124,7 @@ self.addEventListener('fetch', e => {
       }
       const res = await fetch(req);
       if (res && (res.status === 200 || res.type === 'opaque')) {
-        try { await cache.put(req, res.clone()); } catch (err) { }
+        try { await cache.put(key, res.clone()); } catch (err) { }
       }
       return res;
     })());
