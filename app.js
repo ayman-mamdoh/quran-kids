@@ -112,6 +112,100 @@ function iconFor(n) { return ICONS[SURAH_ICON[n] || 'star']; }
 function isLite() { return !!sectionById(state.section).lite; }
 function ayahWords(a) { return a.w || a.text.split(/\s+/).filter(t => t.replace(/[^\u0621-\u064A]/g, '').length > 0).map(t => ({ t: t.replace(/\u0640/g, '').replace(/[\u06D6-\u06DC]/g, ''), m: '' })); }
 
+
+/* ---------------- أبواب القرآن المزخرفة ---------------- */
+let openDoorId = null; // الباب المفتوح حاليًا (واحد فقط)
+const DOOR_COLORS = { amma:['#0e7c61','#0a5c48','#ffd54f'], tabarak:['#1565c0','#0d47a1','#ffe082'], qadsamia:['#6a1b9a','#4a148c','#ffcc80'], rest:['#ad1457','#880e4f','#ffe082'] };
+function doorSVG(sec){
+  const c = DOOR_COLORS[sec.id] || DOOR_COLORS.amma;
+  const leaf = (side) => `
+    <g class="qdoor-leaf leaf-${side}">
+      <path d="${side==='r' ? 'M100 18 L158 34 L158 142 L100 142 Z' : 'M100 18 L42 34 L42 142 L100 142 Z'}" fill="${c[0]}" stroke="${c[2]}" stroke-width="2.5"/>
+      <path d="${side==='r' ? 'M108 34 L148 44 L148 84 L108 84 Z' : 'M92 34 L52 44 L52 84 L92 84 Z'}" fill="none" stroke="${c[2]}" stroke-width="2" opacity=".85"/>
+      <path d="${side==='r' ? 'M108 94 L148 94 L148 132 L108 132 Z' : 'M92 94 L52 94 L52 132 L92 132 Z'}" fill="none" stroke="${c[2]}" stroke-width="2" opacity=".85"/>
+      ${[58,74].map(y=>`<circle cx="${side==='r'?128:72}" cy="${y-14}" r="5" fill="none" stroke="${c[2]}" stroke-width="1.8" opacity=".9"/>`).join('')}
+      <path d="M${side==='r'?128:72} 100 l9 13 l-9 13 l-9 -13 Z" fill="none" stroke="${c[2]}" stroke-width="1.8" opacity=".9"/>
+      ${[44,70,96,122].map(y=>`<circle cx="${side==='r'?152:48}" cy="${y}" r="2.6" fill="${c[2]}"/>`).join('')}
+      <circle cx="${side==='r'?106:94}" cy="92" r="7" fill="none" stroke="${c[2]}" stroke-width="3"/>
+      <circle cx="${side==='r'?106:94}" cy="84" r="3" fill="${c[2]}"/>
+    </g>`;
+  return `<svg class="qdoor-svg" viewBox="0 0 200 150" aria-hidden="true">
+    <path d="M100 4 L168 24 L168 146 L32 146 L32 24 Z" fill="${c[1]}"/>
+    <path d="M100 10 L162 28 L162 144 L38 144 L38 28 Z" fill="#fff8e1"/>
+    <path class="qdoor-glow" d="M100 18 L158 34 L158 142 L42 142 L42 34 Z" fill="#ffecb3"/>
+    <g class="qdoor-glow"><circle cx="100" cy="70" r="17" fill="#ffe082"/><path d="M100 38v-8M100 110v-8M68 70h-8M140 70h-8M78 48l-6-6M128 98l-6-6M122 48l6-6M72 98l6-6" stroke="#ffb300" stroke-width="3.4" stroke-linecap="round"/></g>
+    ${leaf('r')}${leaf('l')}
+    <path d="M100 4 l7 12 l-7 12 l-7 -12 Z" fill="${c[2]}" stroke="${c[1]}" stroke-width="1.6"/>
+    <rect x="26" y="143" width="148" height="6" rx="3" fill="${c[1]}"/>
+  </svg>`;
+}
+function surahGridHTML(surahs){
+  const doneCount = surahs.filter(x => state.done[x.n]).length;
+  return `<div class="qdoor-panel-head">اختر سورة <span>أتممت ${doneCount} من ${surahs.length}</span></div>
+  <div class="grid">${surahs.map((x,i)=>`
+    <div class="card c${(i%5)+1}" data-surah="${x.n}">
+      <div class="num">${x.n}</div>
+      ${state.done[x.n] ? '<div class="done">تم ⭐</div>' : ''}
+      <div class="ic">${iconFor(x.n)}</div>
+      <div class="nm">${esc(x.name)}</div>
+      <div class="sub">${ayahCount(x.ayahs.length)}</div>
+    </div>`).join('')}</div>`;
+}
+function bindSurahCards(root){ root.querySelectorAll('.card').forEach(c=>c.onclick=()=>openSurah(+c.dataset.surah)); }
+function mountDoors(){
+  const host = $('#qdoors'); if(!host) return;
+  if(openDoorId === null) openDoorId = state.section;
+  host.innerHTML = SECTIONS.map(sec=>{
+    const open = openDoorId === sec.id;
+    return `<section class="qdoor${open?' open':''}" data-door="${sec.id}">
+      <button class="qdoor-btn" aria-expanded="${open}" aria-label="${sec.title}">
+        ${doorSVG(sec)}
+        <span class="qdoor-label"><span class="qdoor-title">${sec.title}</span>
+        <span class="qdoor-meta">${sectionDoneCount(sec)} من ${sec.surahs} سورة · ${sec.ayahs} آية</span></span>
+        <span class="qdoor-hint">${open?'اضغط للإغلاق':'اضغط للفتح'} ${open?'▴':'▾'}</span>
+      </button>
+      <div class="qdoor-panel"><div class="qdoor-panel-in">${open && state.section===sec.id ? surahGridHTML(state.data.surahs) : ''}</div></div>
+    </section>`;
+  }).join('');
+  bindSurahCards(host);
+  host.querySelectorAll('.qdoor-btn').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const secId = btn.closest('.qdoor').dataset.door;
+      if(openDoorId === secId){ // إغلاق الباب المفتوح
+        openDoorId = '';
+        const el = btn.closest('.qdoor'); el.classList.remove('open');
+        btn.setAttribute('aria-expanded','false');
+        el.querySelector('.qdoor-hint').textContent = 'اضغط للفتح ▾';
+        setTimeout(()=>{ if(openDoorId!==secId) el.querySelector('.qdoor-panel-in').innerHTML=''; }, 570);
+        return;
+      }
+      btn.disabled = true;
+      const hint = btn.querySelector('.qdoor-hint'); const oldHint = hint.textContent;
+      hint.textContent = 'جارٍ فتح الباب…';
+      try{
+        await loadSection(secId); stopAll();
+        openDoorId = secId;
+        // إغلاق كل الأبواب الأخرى وتفريغ سورها، وفتح هذا الباب بسوره تحته
+        host.querySelectorAll('.qdoor').forEach(el=>{
+          const isThis = el.dataset.door === secId;
+          el.classList.toggle('open', isThis);
+          el.querySelector('.qdoor-btn').setAttribute('aria-expanded', isThis?'true':'false');
+          el.querySelector('.qdoor-hint').textContent = isThis ? 'اضغط للإغلاق ▴' : 'اضغط للفتح ▾';
+          if(!isThis) setTimeout(()=>{ if(openDoorId!==el.dataset.door) el.querySelector('.qdoor-panel-in').innerHTML=''; }, 570);
+        });
+        const panel = btn.closest('.qdoor').querySelector('.qdoor-panel-in');
+        panel.innerHTML = surahGridHTML(state.data.surahs);
+        bindSurahCards(panel);
+        btn.disabled = false;
+        setTimeout(()=>btn.closest('.qdoor').scrollIntoView({behavior:'smooth',block:'start'}), 60);
+      }catch(e){
+        btn.disabled = false; hint.textContent = oldHint;
+        toast('تعذّر تحميل هذا الباب، تحقق من الاتصال');
+      }
+    };
+  });
+}
+
 /* ---------------- الصفحة الرئيسية ---------------- */
 function renderHome() {
   const surahs = state.data.surahs;
@@ -139,17 +233,8 @@ function renderHome() {
       <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
       <button class="go">تابع ▶</button>
     </div>` : ''}
-    <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
-  <div class="grid">
-    ${surahs.map((s, i) => `
-      <div class="card c${(i % 5) + 1}" data-surah="${s.n}">
-        <div class="num">${s.n}</div>
-        ${state.done[s.n] ? '<div class="done">تم ⭐</div>' : ''}
-        <div class="ic">${iconFor(s.n)}</div>
-        <div class="nm">${esc(s.name)}</div>
-        <div class="sub">${ayahCount(s.ayahs.length)}</div>
-      </div>`).join('')}
-  </div>
+  <div class="sect-title"><span class="dot"></span> أبواب القرآن <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">اضغط بابًا ليفتح</span></div>
+  <div id="qdoors" class="qdoors"></div>
   <div class="sect-title"><span class="dot"></span> الكتاب</div>
   <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
     <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
@@ -157,7 +242,7 @@ function renderHome() {
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
     التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
   </p>`;
-  app.querySelectorAll('.card').forEach(c => c.onclick = () => openSurah(+c.dataset.surah)); mountSectionTabs();
+  mountDoors();
   const r = $('#resume');
   if (r) r.onclick = () => openSurah(state.last);
   const hs = $('#homeSettings'); if (hs) hs.onclick = openSettings;

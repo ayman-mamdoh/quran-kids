@@ -379,3 +379,30 @@ body.tafsir-open{padding-bottom:52dvh}
 .adhan-prayers label{display:flex;gap:6px;align-items:center}
 .adhan-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media (max-width:430px){.home-tiles{grid-template-columns:1fr 1fr}.ht-t{font-size:16px}.hcell{min-height:52px}.hcell b{font-size:17px}}
+
+/* أبواب القرآن المزخرفة — تفتح وتظهر السور تحتها، باب واحد مفتوح */
+.qdoors{display:flex;flex-direction:column;gap:14px;margin:6px 0 4px}
+.qdoor{background:#fff;border-radius:22px;box-shadow:0 4px 0 rgba(27,53,80,.10);overflow:hidden}
+.qdoor-btn{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;font-family:inherit;cursor:pointer;padding:12px 16px;text-align:right;color:var(--ink)}
+.qdoor-btn:disabled{opacity:.7}
+.qdoor-svg{width:104px;height:78px;flex:0 0 auto;perspective:420px;overflow:visible}
+.qdoor-leaf{transition:transform .65s cubic-bezier(.34,1.3,.5,1);transform-box:fill-box}
+.leaf-r{transform-origin:100% 50%}
+.leaf-l{transform-origin:0% 50%}
+.qdoor.open .leaf-r{transform:rotateY(68deg)}
+.qdoor.open .leaf-l{transform:rotateY(-68deg)}
+.qdoor-glow{opacity:0;transition:opacity .5s ease .15s}
+.qdoor.open .qdoor-glow{opacity:1}
+.qdoor-label{display:flex;flex-direction:column;gap:3px;flex:1}
+.qdoor-title{font-size:21px;font-weight:900;line-height:1.3}
+.qdoor-meta{font-size:13px;font-weight:700;color:var(--ink-soft)}
+.qdoor-hint{flex:0 0 auto;font-size:12.5px;font-weight:800;color:#4a6a86;background:#eef6fb;border-radius:999px;padding:6px 11px}
+.qdoor.open .qdoor-hint{background:#fff3c4;color:#6b4c00}
+.qdoor-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s ease}
+.qdoor.open .qdoor-panel{grid-template-rows:1fr}
+.qdoor-panel-in{overflow:hidden;min-height:0}
+.qdoor-panel-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:16px;padding:4px 16px 10px}
+.qdoor-panel-head span{font-size:13px;color:#4a6a86}
+.qdoor-panel .grid{padding:0 14px 16px}
+@media (max-width:430px){.qdoor-svg{width:84px;height:63px}.qdoor-title{font-size:18px}.qdoor-btn{gap:10px;padding:10px 12px}}
+@media (prefers-reduced-motion:reduce){.qdoor-leaf,.qdoor-panel,.qdoor-glow{transition:none}}
