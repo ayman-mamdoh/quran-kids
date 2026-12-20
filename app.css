@@ -406,3 +406,69 @@ body.tafsir-open{padding-bottom:52dvh}
 .qdoor-panel .grid{padding:0 14px 16px}
 @media (max-width:430px){.qdoor-svg{width:84px;height:63px}.qdoor-title{font-size:18px}.qdoor-btn{gap:10px;padding:10px 12px}}
 @media (prefers-reduced-motion:reduce){.qdoor-leaf,.qdoor-panel,.qdoor-glow{transition:none}}
+
+/* أيقونات صغيرة: المواقيت والأذكار والبطاقة والتقويم + الإضافات */
+.icon-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 4px}
+.icon-tile{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;border:3px solid #fff;border-radius:20px;padding:12px 4px 10px;cursor:pointer;font-family:inherit;box-shadow:var(--shadow);background:linear-gradient(160deg,#ffffff,#eef6fb);color:var(--ink);min-height:82px}
+.icon-tile:active{transform:scale(.96)}
+.it-ic{font-size:26px;line-height:1}
+.it-t{font-size:12.5px;font-weight:900;line-height:1.35}
+@media (max-width:430px){.icon-row{gap:8px}.it-t{font-size:11.5px}.it-ic{font-size:23px}.icon-tile{min-height:76px;padding:10px 2px 8px}}
+.feat-card{background:#fff;border:3px solid #e3f0fa;border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.feat-card.dua{font-size:18px;line-height:2;font-weight:700;text-align:center}
+.feat-big{font-size:34px;font-weight:900;color:var(--sky-d);margin:8px 0}
+.feat-big small{font-size:16px;color:var(--ink-soft)}
+.feat-label{display:block;font-weight:800;color:var(--ink-soft);margin:12px 0;text-align:right}
+.feat-input{display:block;width:100%;margin-top:6px;padding:13px;border:2px solid #cfe6f5;border-radius:14px;font-family:inherit;font-size:17px;background:#f7fcff;color:var(--ink)}
+.progress{height:18px;background:#e3f0fa;border-radius:999px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--mint),var(--mint-d));border-radius:999px;transition:width .4s ease}
+.tasbih-btn{width:190px;height:190px;border-radius:50%;border:6px solid #a5d6a7;background:radial-gradient(circle at 35% 30%,#e8f5e9,#81c784);color:#1b5e20;font-family:inherit;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:16px auto}
+.tasbih-btn:active{transform:scale(.96)}
+.tasbih-btn span{font-size:56px;font-weight:900;line-height:1}
+.tasbih-btn small{font-weight:800;font-size:13px}
+.dhikr-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:3px solid #e3f0fa;border-radius:18px;padding:14px 16px;margin:8px 0;font-family:inherit;font-size:17px;font-weight:700;line-height:1.9;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 rgba(27,53,80,.08)}
+.dhikr-row b{flex:0 0 auto;background:#eef6fb;border-radius:999px;padding:4px 12px;color:var(--sky-d)}
+.dhikr-row.done{border-color:var(--mint);background:#f1fff4}
+.dhikr-row.done b{background:var(--mint-d);color:#fff}
+.search-hit{display:block;width:100%;text-align:right;font-family:inherit;cursor:pointer;color:var(--ink)}
+.search-hit b{display:block;color:var(--sky-d);margin-bottom:6px}
+.search-hit span{font-size:18px;line-height:2}
+.hadith-num{font-weight:900;color:#6a4fa3;margin-bottom:8px}
+.hadith-text{font-size:19px;line-height:2.15;font-weight:600}
+.hadith-item summary{font-weight:900;cursor:pointer;color:var(--sky-d)}
+.ramadan-times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ramadan-times div{background:#eef6fb;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.ramadan-times span{font-weight:800;color:var(--ink-soft)}
+.ramadan-times b{font-size:26px;color:var(--sky-d)}
+.fast-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+.fast-day{padding:13px 0;border-radius:14px;border:3px solid #e3f0fa;background:#fff;font-family:inherit;font-weight:900;font-size:16px;color:var(--ink-soft);cursor:pointer}
+.fast-day.on{background:linear-gradient(160deg,#c8e6c9,#81c784);border-color:var(--mint-d);color:#1b5e20}
+.quiz-right{border-color:var(--mint-d)!important;background:#e8f5e9!important}
+.quiz-wrong{border-color:#e57373!important;background:#ffebee!important}
+.quiz-picked{border-color:var(--sun-d)!important;background:#fff8e1!important}
+/* تكبير الخط */
+body.fs-115{font-size:115%}
+body.fs-130{font-size:130%}
+body.fs-115 .ayah .txt{font-size:33px}
+body.fs-130 .ayah .txt{font-size:38px}
+body.fs-115 .hadith-text,body.fs-115 .search-hit span{font-size:22px}
+body.fs-130 .hadith-text,body.fs-130 .search-hit span{font-size:25px}
+body.fs-115 .hint,body.fs-130 .hint{font-size:16px}
+/* الوضع الليلي */
+body.dark{--ink:#e8f1f8;--ink-soft:#a9c2d6;--paper:#16283c;--bg:#0d1b2a;--sky-d:#7fd0f7;background:#0d1b2a;color:#e8f1f8}
+body.dark::before{background:radial-gradient(1200px 500px at 90% -10%,#14324d 0%,transparent 60%),radial-gradient(900px 600px at 50% 110%,#102a3a 0%,transparent 60%)}
+body.dark .topbar{background:linear-gradient(#0d1b2a 70%,rgba(13,27,42,.75))}
+body.dark .iconbtn,body.dark .tab,body.dark .card,body.dark .feat-card,body.dark .qdoor,body.dark .adhan-box,body.dark .dhikr-row,body.dark .fast-day,body.dark .hcell{background:#16283c;border-color:#24425e;color:#e8f1f8}
+body.dark .icon-tile{background:linear-gradient(160deg,#16283c,#1b324a);border-color:#24425e;color:#e8f1f8}
+body.dark .ayah,body.dark .mrow,body.dark .player{background:#16283c;border-color:#24425e;color:#e8f1f8}
+body.dark .ayah .txt,body.dark .ptxt{color:#f4f9fd}
+body.dark .feat-input{background:#0f2233;border-color:#2c4d6b;color:#e8f1f8}
+body.dark .ramadan-times div,body.dark .dhikr-row b,body.dark .qdoor-hint{background:#1b324a}
+body.dark .sheet-card,body.dark .tafsir-panel{background:#122539;color:#e8f1f8}
+body.dark .resume{background:linear-gradient(135deg,#3a2f10,#4a3a12);border-color:#8d6e1f}
+body.dark .hijri-occ{background:#2c2410;border-color:#8d6e1f}
+body.dark .msg-card{background:linear-gradient(160deg,#1a237e,#311b5e)}
+body.dark .msg-card-text{color:#fff}
+body.dark .card.c1,body.dark .card.c2,body.dark .card.c3,body.dark .card.c4,body.dark .card.c5{background:#16283c}
+body.dark .chip{background:#1b324a;color:#cfe3f2;border-color:#2c4d6b}
+body.dark .chip.on{background:var(--sky-d);color:#06283d}

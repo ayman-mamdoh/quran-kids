@@ -3,7 +3,7 @@
    - الصوت من cdn.islamic.network وMP3Quran: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v23';
+const SHELL = 'qk-shell-v24';
 const BOOK = 'qk-book-v2'; // v2: نسخة PDF مهيأة للعرض السريع (linearized) // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
@@ -125,6 +125,18 @@ self.addEventListener('fetch', e => {
       if (res && (res.status === 200 || res.type === 'opaque')) {
         try { await cache.put(req, res.clone()); } catch (err) { }
       }
+      return res;
+    })());
+    return;
+  }
+  // الأربعون النووية من CDN مفتوح: تُخزَّن بعد أول تحميل فتعمل بدون نت
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('ara-nawawi')) {
+    e.respondWith((async () => {
+      const cache = await caches.open(TAFSIR);
+      const hit = await cache.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.status === 200) { try { await cache.put(req, res.clone()); } catch (err) {} }
       return res;
     })());
     return;

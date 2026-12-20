@@ -222,11 +222,19 @@ function renderHome() {
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
-  <div class="home-tiles">
-    <button class="home-tile prayer-home" id="prayerHome"><span class="ht-ic">🕌</span><span class="ht-t">مواقيت الصلاة والقبلة</span><span class="ht-s">GPS وبطريقة أوقاف بلدك، مع الأذان</span></button>
-    <button class="home-tile hijri-home" id="hijriHome"><span class="ht-ic">🌙</span><span class="ht-t">التقويم الهجري</span><span class="ht-s">حسب بلدك وموقعك والمناسبات</span></button>
-    <button class="home-tile adhkar-home" id="adhkarHome"><span class="ht-ic">🤲</span><span class="ht-t">أذكار الصباح والمساء</span><span class="ht-s">مكتوبة وصوتية مع عدّاد</span></button>
-    <button class="home-tile card-home" id="cardHome"><span class="ht-ic">💌</span><span class="ht-t">بطاقة اليوم</span><span class="ht-s">راسل من تحب — تتجدد كل يوم</span></button>
+  <div class="icon-row">
+    <button class="icon-tile prayer-home" id="prayerHome"><span class="it-ic">🕌</span><span class="it-t">المواقيت والقبلة</span></button>
+    <button class="icon-tile adhkar-home" id="adhkarHome"><span class="it-ic">🤲</span><span class="it-t">الأذكار</span></button>
+    <button class="icon-tile card-home" id="cardHome"><span class="it-ic">💌</span><span class="it-t">بطاقة اليوم</span></button>
+    <button class="icon-tile hijri-home" id="hijriHome"><span class="it-ic">🌙</span><span class="it-t">التقويم الهجري</span></button>
+    <button class="icon-tile" data-feat="tasbih"><span class="it-ic">📿</span><span class="it-t">المسبحة</span></button>
+    <button class="icon-tile" data-feat="khatma"><span class="it-ic">📖</span><span class="it-t">خطة ختمة</span></button>
+    <button class="icon-tile" data-feat="search"><span class="it-ic">🔍</span><span class="it-t">بحث وعلامات</span></button>
+    <button class="icon-tile" data-feat="hadith"><span class="it-ic">📜</span><span class="it-t">حديث اليوم</span></button>
+    <button class="icon-tile" data-feat="ramadan"><span class="it-ic">🌙</span><span class="it-t">وضع رمضان</span></button>
+    <button class="icon-tile" data-feat="zakat"><span class="it-ic">💰</span><span class="it-t">حاسبة الزكاة</span></button>
+    <button class="icon-tile" data-feat="quiz"><span class="it-ic">🧩</span><span class="it-t">اختبار حفظ</span></button>
+    <button class="icon-tile" data-feat="appearance"><span class="it-ic">🌗</span><span class="it-t">المظهر والخط</span></button>
   </div>
   <div class="sect-title"><span class="dot"></span> القرآن والحفظ</div>
   ${last ? `<div class="resume" id="resume">
@@ -251,6 +259,7 @@ function renderHome() {
   const hh = $('#hijriHome'); if (hh) hh.onclick = () => renderHijri();
   const ah = $('#adhkarHome'); if (ah) ah.onclick = () => renderAdhkar();
   const ch = $('#cardHome'); if (ch) ch.onclick = () => renderCard();
+  app.querySelectorAll('[data-feat]').forEach(b => b.onclick = () => openFeature(b.dataset.feat));
   setTimeout(fillTodayStrip, 0);
 }
 
@@ -322,6 +331,7 @@ function readHTML() {
         <span class="badge">${a.i}</span>
         <button class="play" data-play="${a.i}">🔊 استمع</button>
         <button class="play tafbtn" data-tafsir="${a.i}">📚 التفسير</button>
+        <button class="play" data-bookmark="${a.i}" aria-label="علامة مرجعية">${isBookmarked(s.n, a.i) ? '🔖 محفوظة' : '🔖 احفظ'}</button>
       </div>
       <div class="txt">${ayahWords(a).map((w, i) =>
         `<span class="word" data-w="${i}" data-ayah="${a.i}">${esc(w.t)}</span>`).join(' ')}</div>
@@ -434,6 +444,12 @@ function bindPane() {
       stopAll();
       b.textContent = '⏸ يعمل';
       playSingle(a, s.n).then(() => { b.textContent = '🔊 استمع'; });
+    });
+    app.querySelectorAll('[data-bookmark]').forEach(b => b.onclick = () => {
+      const a = s.ayahs.find(x => x.i === +b.dataset.bookmark);
+      const on = toggleBookmark(s, a);
+      b.textContent = on ? '🔖 محفوظة' : '🔖 احفظ';
+      toast(on ? 'حُفظت العلامة المرجعية 🔖' : 'أُزيلت العلامة');
     });
   }
 
@@ -1123,6 +1139,8 @@ function openSettings() {
         `<button class="chip ${k === 'abdulbasit' ? 'rec-small ' : ''}${state.reciter === k ? 'on' : ''}" data-rec="${k}">${v.name}</button>`).join('')}
     </div>
     <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">رفعت متاح في 36 سورة، والآية غير الموجودة بصوته تعمل بصوت المنشاوي بدلًا منه.</div>
+    <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">المظهر والخط</div>
+    <div class="tools" style="justify-content:flex-start"><button class="chip" id="appearanceBtn">🌗 الوضع الليلي وتكبير الخط</button></div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">التطبيق</div>
     ${dlAllBoxHtml()}
     <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
@@ -1142,6 +1160,7 @@ function openSettings() {
     toast(state.reciter === 'refaat' ? 'رفعت: سور مختارة، وغيرها المنشاوي' : 'تم تغيير القارئ', 2600); refreshDlAllStatus();
   });
   bindDlAll();
+  const ab = $('#appearanceBtn'); if (ab) ab.onclick = () => { $('#sheet').classList.add('hidden'); openFeature('appearance'); };
   $('#installBtn').onclick = async () => {
     if (window.__installPrompt) {
       window.__installPrompt.prompt();
@@ -1167,8 +1186,8 @@ async function loadQiyamIndex() {
   return qiyamIndex;
 }
 function normAr(s) {
-  return (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '')
-    .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  return (s || '').replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+    .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
 }
 let qiyamPreloaded = false;
 function preloadQiyamBook() {
@@ -1953,3 +1972,358 @@ function drawCardImage(card,hijri){
     c.toBlob(b=>resolve(b),'image/png');
   });
 }
+
+/* ================= إضافات: مسبحة وختمة وبحث وحديث ورمضان وزكاة ومظهر واختبار ================= */
+function featTop(title){return `<div class="topbar"><button class="iconbtn" id="featBack" aria-label="رجوع">↩</button><h2>${title}</h2><span style="width:46px"></span></div>`;}
+function featBack(){const b=$('#featBack');if(b)b.onclick=()=>{stopAll();if(window.speechSynthesis)speechSynthesis.cancel();renderHome();window.scrollTo(0,0);};}
+function openFeature(id){
+  stopAll();try{stopPrayerTimers();}catch(e){}try{stopAdhkarAudio();}catch(e){}
+  ({tasbih:renderTasbih,khatma:renderKhatma,search:renderSearch,hadith:renderHadith,ramadan:renderRamadan,zakat:renderZakat,quiz:renderQuiz,appearance:renderAppearance}[id]||renderHome)();
+  window.scrollTo(0,0);
+}
+function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem('qk.'+k)||'null');return v==null?d:v;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem('qk.'+k,JSON.stringify(v));}catch(e){}}
+
+/* ---------- المسبحة وأذكار بعد الصلاة وأدعية ---------- */
+const TASBIH_PHRASES=['سُبْحَانَ الله','الْحَمْدُ لِلَّه','اللهُ أَكْبَر','لَا إِلَهَ إِلَّا الله','أَسْتَغْفِرُ الله','اللَّهُمَّ صَلِّ عَلَى مُحَمَّد','سُبْحَانَ اللهِ وَبِحَمْدِه','لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِالله'];
+const POST_PRAYER=[
+ ['أَسْتَغْفِرُ الله',3],['اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَام',1],
+ ['لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِير',1],
+ ['سُبْحَانَ الله',33],['الْحَمْدُ لِلَّه',33],['اللهُ أَكْبَر',33],
+ ['لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِير — تمام المائة',1]];
+const DUAS=['اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ','رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّار','اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ','اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَال','يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ','اللَّهُمَّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ'];
+function renderTasbih(){
+  let st=lsGet('tasbih',{phrase:0,target:33,count:0,total:0});
+  const today=new Date().toDateString();
+  let post=lsGet('postPrayer',{day:today,counts:{}});
+  if(post.day!==today)post={day:today,counts:{}};
+  app.innerHTML=featTop('📿 المسبحة الإلكترونية')+`
+  <div class="feat-card" style="text-align:center">
+    <div class="tools" style="justify-content:center">${TASBIH_PHRASES.map((p,i)=>`<button class="chip ${st.phrase===i?'on':''}" data-ph="${i}">${p}</button>`).join('')}</div>
+    <button class="tasbih-btn" id="tasbihBtn" aria-label="سبّح"><span id="tasbihCount">${st.count}</span><small>من ${st.target} — اضغط للتسبيح</small></button>
+    <div class="tools" style="justify-content:center">${[33,100,500,1000].map(t=>`<button class="chip ${st.target===t?'on':''}" data-target="${t}">${t}</button>`).join('')}
+    <button class="chip" id="tasbihReset">تصفير</button></div>
+    <p class="hint">مجموع تسبيحك المحفوظ: <b id="tasbihTotal">${st.total}</b></p>
+  </div>
+  <div class="sect-title"><span class="dot"></span> أذكار بعد الصلاة</div>
+  <p class="hint">بعد كل صلاة: استغفر ثلاثًا، وقل «اللهم أنت السلام…»، واقرأ آية الكرسي والمعوذات (في الأذكار)، ثم سبّح ثلاثًا وثلاثين. اضغط الذكر للعدّ.</p>
+  ${POST_PRAYER.map((d,i)=>`<button class="dhikr-row ${(post.counts[i]||0)>=d[1]?'done':''}" data-post="${i}"><span>${d[0]}</span><b>${post.counts[i]||0} / ${d[1]}</b></button>`).join('')}
+  <div class="sect-title"><span class="dot"></span> أدعية مختارة</div>
+  ${DUAS.map(d=>`<div class="feat-card dua">${d}</div>`).join('')}`;
+  featBack();
+  const saveSt=()=>lsSet('tasbih',st);
+  app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{st.phrase=+b.dataset.ph;st.count=0;saveSt();renderTasbih();});
+  app.querySelectorAll('[data-target]').forEach(b=>b.onclick=()=>{st.target=+b.dataset.target;saveSt();renderTasbih();});
+  $('#tasbihReset').onclick=()=>{st.count=0;saveSt();renderTasbih();};
+  $('#tasbihBtn').onclick=()=>{
+    st.count++;st.total++;
+    if(navigator.vibrate)navigator.vibrate(st.count>=st.target?[60,40,120]:15);
+    if(st.count>=st.target){toast('أتممت '+st.target+' — تقبل الله 📿',2600);st.count=0;}
+    saveSt();$('#tasbihCount').textContent=st.count;$('#tasbihTotal').textContent=st.total;
+  };
+  app.querySelectorAll('[data-post]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.post;post.counts[i]=Math.min(POST_PRAYER[i][1],(post.counts[i]||0)+1);
+    lsSet('postPrayer',post);renderTasbih();
+  });
+}
+
+/* ---------- خطة الختمة والورد اليومي ---------- */
+function renderKhatma(){
+  let k=lsGet('khatma',null);
+  if(!k){
+    app.innerHTML=featTop('📖 خطة ختمة')+`<div class="feat-card">
+    <p class="hint">المصحف 604 صفحات (30 جزءًا). اختر مدة الختمة وسنحسب وردك اليومي بالصفحات والأجزاء، وتتابع تقدمك هنا كل يوم.</p>
+    <div class="tools" style="justify-content:center">${[30,60,90,180].map(d=>`<button class="bigbtn small" data-days="${d}">${d} يومًا</button>`).join('')}</div>
+    <label class="feat-label">أو مدة من اختيارك (أيام)<input class="feat-input" id="kDays" type="number" min="1" max="1000" placeholder="مثال: 45"></label>
+    <button class="bigbtn" id="kStartCustom">ابدأ الختمة</button></div>`;
+    featBack();
+    const start=d=>{k={days:d,start:new Date().toISOString().slice(0,10),donePages:0,lastDay:''};lsSet('khatma',k);renderKhatma();};
+    app.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>start(+b.dataset.days));
+    $('#kStartCustom').onclick=()=>{const d=parseInt($('#kDays').value,10);if(d>=1)start(d);else toast('اكتب عدد الأيام');};
+    return;
+  }
+  const perDay=Math.ceil(604/k.days);
+  const elapsed=Math.max(0,Math.floor((Date.now()-new Date(k.start+'T12:00:00'))/86400000));
+  const should=Math.min(604,perDay*(elapsed+1));
+  const pct=Math.round(k.donePages/604*100);
+  const todayDone=k.lastDay===new Date().toISOString().slice(0,10);
+  app.innerHTML=featTop('📖 خطة ختمة')+`<div class="feat-card" style="text-align:center">
+    <div class="feat-big">${k.donePages} <small>من 604 صفحات</small></div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <p class="hint">أنجزت ${pct}% — نحو ${(k.donePages/20).toFixed(1)} جزء · وردك اليومي <b>${perDay} صفحة</b> (نحو ${(perDay/20).toFixed(1)} جزء) · خطة ${k.days} يومًا بدأت ${k.start}</p>
+    <p class="hint">${k.donePages>=604?'🎉 أتممت الختمة، تقبل الله!':todayDone?'✓ أتممت ورد اليوم، بارك الله فيك':(k.donePages>=should?'أنت على المسار، أكمل ورد اليوم':'المفروض حتى اليوم '+should+' صفحة — لا بأس، عوّض بهدوء')}</p>
+    <label class="feat-label">صفحات قرأتها الآن<input class="feat-input" id="kPages" type="number" min="1" max="604" value="${perDay}"></label>
+    <div class="tools" style="justify-content:center"><button class="bigbtn small green" id="kAdd">سجّل القراءة ✓</button>
+    <button class="chip" id="kReset">ختمة جديدة</button></div>
+    <p class="hint">تذكير الورد داخل التطبيق: افتح هذه الصفحة كل يوم وسجّل صفحاتك؛ لا يستطيع المتصفح تنبيهك والتطبيق مغلق تمامًا.</p>
+  </div>`;
+  featBack();
+  $('#kAdd').onclick=()=>{const n=parseInt($('#kPages').value,10);if(!(n>=1))return toast('اكتب عدد الصفحات');
+    k.donePages=Math.min(604,k.donePages+n);k.lastDay=new Date().toISOString().slice(0,10);lsSet('khatma',k);renderKhatma();};
+  $('#kReset').onclick=()=>{localStorage.removeItem('qk.khatma');renderKhatma();};
+}
+
+/* ---------- البحث في القرآن والعلامات المرجعية ---------- */
+function getBookmarks(){return lsGet('bookmarks',[]);}
+function isBookmarked(s,a){return getBookmarks().some(b=>b.s===s&&b.a===a);}
+function toggleBookmark(surah,ayah){
+  let list=getBookmarks();const i=list.findIndex(b=>b.s===surah.n&&b.a===ayah.i);
+  if(i>=0){list.splice(i,1);lsSet('bookmarks',list);return false;}
+  list.unshift({s:surah.n,a:ayah.i,name:surah.name,text:ayah.text});lsSet('bookmarks',list);return true;
+}
+let allSurahsCache=null;
+async function loadAllSurahs(){
+  if(allSurahsCache)return allSurahsCache;
+  const parts=await Promise.all(SECTIONS.map(async sec=>{
+    if(state.dataBySection[sec.id])return state.dataBySection[sec.id].surahs;
+    const r=await fetch(sec.file,{cache:'force-cache'});if(!r.ok)throw new Error(sec.file);
+    const d=await r.json();state.dataBySection[sec.id]=d;return d.surahs;
+  }));
+  allSurahsCache=parts.flat().sort((a,b)=>a.n-b.n);return allSurahsCache;
+}
+async function gotoAyah(surahN,ayahI){
+  try{await loadSection(sectionOfSurah(surahN));}catch(e){toast('تعذّر تحميل السورة، تحقق من الاتصال');return;}
+  state.mode='read';openSurah(surahN,'read');
+  setTimeout(()=>{const el=app.querySelector(`.ayah[data-ayah="${ayahI}"]`);
+    if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('now');setTimeout(()=>el.classList.remove('now'),2600);}},80);
+}
+function renderSearch(tab){
+  tab=tab||'search';
+  const marks=getBookmarks();
+  app.innerHTML=featTop('🔍 بحث في القرآن')+`
+  <div class="tabs">
+    <button class="tab ${tab==='search'?'on':''}" data-stab="search"><span>🔍 بحث بالكلمة</span></button>
+    <button class="tab ${tab==='marks'?'on':''}" data-stab="marks"><span>🔖 علاماتي (${marks.length})</span></button>
+  </div>
+  ${tab==='search'?`<input id="quranSearch" class="qiyam-search" type="search" placeholder="اكتب كلمة من الآية… (مثال: الصبر)">
+  <div id="searchResults"><p class="hint">يبحث في المصحف كاملًا (114 سورة) دون تشكيل، ويوصلك للآية مباشرة.</p></div>`
+  :(marks.length?marks.map((b,i)=>`<div class="feat-card"><button class="search-hit" data-goto="${b.s}:${b.a}"><b>سورة ${esc(b.name)} — الآية ${b.a}</b><span>${esc(b.text)}</span></button>
+    <button class="chip" data-delmark="${i}">إزالة العلامة</button></div>`).join('')
+    :'<p class="hint">لا علامات بعد. افتح أي سورة واضغط «🔖 احفظ» بجانب الآية.</p>')}`;
+  featBack();
+  app.querySelectorAll('[data-stab]').forEach(b=>b.onclick=()=>renderSearch(b.dataset.stab));
+  app.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const p=b.dataset.goto.split(':');gotoAyah(+p[0],+p[1]);});
+  app.querySelectorAll('[data-delmark]').forEach(b=>b.onclick=()=>{const l=getBookmarks();l.splice(+b.dataset.delmark,1);lsSet('bookmarks',l);renderSearch('marks');});
+  const inp=$('#quranSearch');if(!inp)return;
+  let timer=null;
+  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(async()=>{
+    const q=normAr(inp.value);const box=$('#searchResults');
+    if(q.length<3){box.innerHTML='<p class="hint">اكتب 3 حروف على الأقل.</p>';return;}
+    box.innerHTML='<p class="hint">جارٍ البحث في المصحف كاملًا…</p>';
+    let surahs;try{surahs=await loadAllSurahs();}catch(e){box.innerHTML='<p class="hint">تعذّر تحميل المصحف كاملًا، تحقق من الاتصال.</p>';return;}
+    const hits=[];
+    for(const s of surahs){for(const a of s.ayahs){if(normAr(a.text).includes(q)){hits.push({s:s,a:a});if(hits.length>=60)break;}}if(hits.length>=60)break;}
+    box.innerHTML=hits.length?`<p class="hint">${hits.length}${hits.length===60?'+':''} نتيجة — اضغط للانتقال للآية</p>`+
+      hits.map(h=>`<button class="search-hit feat-card" data-goto="${h.s.n}:${h.a.i}"><b>سورة ${esc(h.s.name)} — الآية ${h.a.i}</b><span>${esc(h.a.text)}</span></button>`).join('')
+      :'<p class="hint">لا نتائج لهذه الكلمة.</p>';
+    box.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const p=b.dataset.goto.split(':');gotoAyah(+p[0],+p[1]);});
+  },250);};
+}
+
+/* ---------- حديث اليوم والأربعون النووية ---------- */
+let hadithCache=null;
+async function loadHadith(){
+  if(hadithCache)return hadithCache;
+  const r=await fetch('https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json');
+  if(!r.ok)throw new Error('hadith');
+  const j=await r.json();hadithCache=j.hadiths||[];return hadithCache;
+}
+function speakAr(text){
+  if(!window.speechSynthesis){toast('الصوت غير متاح في هذا المتصفح');return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=0.85;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('ar'));if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+async function renderHadith(){
+  app.innerHTML=featTop('📜 حديث اليوم')+'<p class="hint">جارٍ تحميل الأربعين النووية…</p>';featBack();
+  let list;try{list=await loadHadith();}catch(e){app.innerHTML=featTop('📜 حديث اليوم')+'<p class="hint">تعذّر التحميل، تحقق من الاتصال ثم أعد المحاولة. بعد أول تحميل يعمل بدون نت.</p>';featBack();return;}
+  const seed=Math.floor(Date.now()/86400000);
+  const daily=list[seed%list.length];
+  app.innerHTML=featTop('📜 حديث اليوم')+`
+  <div class="feat-card hadith-daily"><div class="hadith-num">حديث اليوم — الأربعون النووية (${daily.hadithnumber} من ${list.length})</div>
+    <p class="hadith-text">${esc(daily.text)}</p>
+    <button class="bigbtn small green" id="hadithSpeak">🔊 استمع (صوت الجهاز)</button></div>
+  <div class="sect-title"><span class="dot"></span> الأربعون النووية كاملة (${list.length} حديثًا)</div>
+  ${list.map(h=>`<details class="feat-card hadith-item"><summary>الحديث ${h.hadithnumber}</summary>
+    <p class="hadith-text">${esc(h.text)}</p>
+    <button class="chip" data-speak="${h.hadithnumber}">🔊 استمع</button></details>`).join('')}
+  <p class="hint">النص من مشروع hadith-api المفتوح (طبعة ara-nawawi، ملكية عامة). الصوت قراءة آلية بصوت جهازك وليس قارئًا بشريًا.</p>`;
+  featBack();
+  $('#hadithSpeak').onclick=()=>speakAr(daily.text);
+  app.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>{const h=list.find(x=>String(x.hadithnumber)===b.dataset.speak);if(h)speakAr(h.text);});
+}
+
+/* ---------- وضع رمضان ---------- */
+let ramadanTimer=null;
+function renderRamadan(){
+  if(ramadanTimer)clearInterval(ramadanTimer);
+  const p=prayerState();const method=PRAYER_METHODS[p.cc]||PRAYER_METHODS.MWL;
+  const h=hijriToday(p.cc,p.tz);const inRamadan=h.month===9;
+  let daysTo=null;
+  if(!inRamadan){for(let i=1;i<=370;i++){const hh=hijriPartsAdj(locDate(p.tz,i),p.cc);if(hh.month===9&&hh.day===1){daysTo=i;break;}}}
+  const t=calcPrayerTimes(new Date(),p.lat,p.lon,p.tz,method,p.asr||1);
+  let r=lsGet('ramadan',{year:h.year,fasted:{},taraweeh:0,qiyam:0});
+  if(r.year!==h.year)r={year:h.year,fasted:{},taraweeh:0,qiyam:0};
+  const fastedCount=Object.values(r.fasted).filter(Boolean).length;
+  app.innerHTML=featTop('🌙 وضع رمضان')+`
+  <div class="feat-card" style="text-align:center">
+    ${inRamadan?`<div class="feat-big">رمضان مبارك 🌙</div><p class="hint">اليوم ${h.day} رمضان ${h.year} هـ — حسب تقويم بلدك (${esc(p.label||'')})</p>
+    <div class="ramadan-times"><div><span>الإمساك (الفجر)</span><b>${fmtTime(t.fajr)}</b></div>
+    <div><span>الإفطار (المغرب)</span><b>${fmtTime(t.maghrib)}</b></div></div>
+    <p class="hint" id="ramadanCount"></p>`
+    :`<div class="feat-big">${daysTo==null?'—':daysTo+' يومًا'}</div><p class="hint">على رمضان بإذن الله — حسب تقويم بلدك الحالي (${esc(hijriString(p.cc,p.tz))}). يظهر الإمساك والإفطار تلقائيًا في رمضان.</p>
+    <div class="ramadan-times"><div><span>فجر اليوم</span><b>${fmtTime(t.fajr)}</b></div><div><span>مغرب اليوم</span><b>${fmtTime(t.maghrib)}</b></div></div>`}
+  </div>
+  <div class="sect-title"><span class="dot"></span> عدّاد التراويح والقيام</div>
+  <div class="feat-card" style="text-align:center">
+    <p class="hint">التراويح: <b id="taraweehN">${r.taraweeh}</b> ركعة · القيام: <b id="qiyamN">${r.qiyam}</b> ركعة (الليلة)</p>
+    <div class="tools" style="justify-content:center">
+      <button class="bigbtn small green" id="taraweehAdd">+ ركعتا تراويح</button>
+      <button class="bigbtn small" id="qiyamAdd">+ ركعتا قيام</button>
+      <button class="chip" id="ramadanReset">تصفير الليلة</button></div>
+  </div>
+  <div class="sect-title"><span class="dot"></span> متابعة أيام الصيام (${fastedCount} يومًا)</div>
+  <div class="fast-grid">${Array.from({length:30},(_,i)=>`<button class="fast-day ${r.fasted[i+1]?'on':''}" data-fast="${i+1}">${i+1}</button>`).join('')}</div>
+  <p class="hint">اضغط رقم اليوم عند إتمام صيامه. يُحفظ على جهازك لهذا العام الهجري.</p>`;
+  featBack();
+  const saveR=()=>lsSet('ramadan',r);
+  $('#taraweehAdd').onclick=()=>{r.taraweeh+=2;saveR();$('#taraweehN').textContent=r.taraweeh;};
+  $('#qiyamAdd').onclick=()=>{r.qiyam+=2;saveR();$('#qiyamN').textContent=r.qiyam;};
+  $('#ramadanReset').onclick=()=>{r.taraweeh=0;r.qiyam=0;saveR();renderRamadan();};
+  app.querySelectorAll('[data-fast]').forEach(b=>b.onclick=()=>{const d=b.dataset.fast;r.fasted[d]=!r.fasted[d];saveR();renderRamadan();});
+  const cd=$('#ramadanCount');
+  if(cd){const tick=()=>{const now=locNowHours(p.tz);
+      const target=now<t.fajr?['الإمساك',t.fajr]:now<t.maghrib?['الإفطار',t.maghrib]:null;
+      if(!target){cd.textContent='تقبل الله صيامك 🌙';return;}
+      let diff=target[1]-now;const hh=Math.floor(diff),mm=Math.floor((diff-hh)*60),ss=Math.floor(((diff-hh)*60-mm)*60);
+      cd.textContent='باقي على '+target[0]+': '+hh+' ساعة و'+mm+' دقيقة و'+ss+' ثانية';};
+    tick();ramadanTimer=setInterval(()=>{if(!document.getElementById('ramadanCount')){clearInterval(ramadanTimer);return;}tick();},1000);}
+}
+
+/* ---------- حاسبة الزكاة ---------- */
+function renderZakat(){
+  app.innerHTML=featTop('💰 حاسبة الزكاة')+`<div class="feat-card">
+  <p class="hint">زكاة المال 2.5% إذا بلغ مالك النصاب وحال عليه الحول. النصاب: 85 غرام ذهب أو 595 غرام فضة — اختر ما تقيس عليه وأدخل سعر الغرام اليوم بعملتك.</p>
+  <label class="feat-label">النقود والمدخرات<input class="feat-input" id="zCash" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">عروض التجارة (قيمة البضاعة)<input class="feat-input" id="zTrade" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">الذهب (غرام)<input class="feat-input" id="zGoldG" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">سعر غرام الذهب اليوم<input class="feat-input" id="zGoldP" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">الفضة (غرام)<input class="feat-input" id="zSilverG" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">سعر غرام الفضة اليوم<input class="feat-input" id="zSilverP" type="number" min="0" inputmode="decimal" placeholder="0"></label>
+  <label class="feat-label">النصاب على أساس
+    <select class="feat-input" id="zBasis"><option value="gold">الذهب (85 غرامًا)</option><option value="silver">الفضة (595 غرامًا)</option></select></label>
+  <label class="feat-label">العملة<input class="feat-input" id="zCur" type="text" placeholder="مثال: ريال / جنيه / درهم"></label>
+  <button class="bigbtn" id="zCalc">احسب الزكاة</button>
+  <div id="zResult"></div>
+  <p class="hint">حاسبة مساعدة لا تغني عن سؤال أهل العلم في حالتك الخاصة (الديون، الحلي، الأسهم…).</p></div>`;
+  featBack();
+  const num=id=>parseFloat(document.getElementById(id).value)||0;
+  $('#zCalc').onclick=()=>{
+    const total=num('zCash')+num('zTrade')+num('zGoldG')*num('zGoldP')+num('zSilverG')*num('zSilverP');
+    const basis=$('#zBasis').value;
+    const nisab=basis==='gold'?85*num('zGoldP'):595*num('zSilverP');
+    const cur=esc($('#zCur').value||'');
+    const fmt=n=>n.toLocaleString('ar-EG',{maximumFractionDigits:2});
+    $('#zResult').innerHTML=nisab<=0?'<p class="hint">أدخل سعر غرام '+(basis==='gold'?'الذهب':'الفضة')+' لحساب النصاب.</p>'
+      :`<div class="feat-card" style="text-align:center;margin-top:12px">
+        <p class="hint">مجموع مالك الزكوي: <b>${fmt(total)} ${cur}</b> · النصاب: <b>${fmt(nisab)} ${cur}</b></p>
+        ${total>=nisab?`<div class="feat-big">زكاتك: ${fmt(total*0.025)} ${cur}</div><p class="hint">2.5% — تقبل الله، وتخرج عند تمام الحول.</p>`
+        :'<p class="hint">مالك دون النصاب، فلا زكاة واجبة فيه الآن.</p>'}</div>`;
+  };
+}
+
+/* ---------- المظهر: الوضع الليلي وتكبير الخط ---------- */
+function appearanceState(){return lsGet('appearance',{dark:false,font:100});}
+function applyAppearance(){
+  const a=appearanceState();
+  document.body.classList.toggle('dark',!!a.dark);
+  document.body.classList.remove('fs-115','fs-130');
+  if(a.font===115)document.body.classList.add('fs-115');
+  if(a.font===130)document.body.classList.add('fs-130');
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute('content',a.dark?'#0d1b2a':'#4fc3f7');
+}
+function renderAppearance(){
+  const a=appearanceState();
+  app.innerHTML=featTop('🌗 المظهر والخط')+`<div class="feat-card">
+  <div class="sect-title"><span class="dot"></span> الوضع الليلي</div>
+  <div class="tools"><button class="chip ${!a.dark?'on':''}" id="themeLight">☀️ نهاري</button>
+  <button class="chip ${a.dark?'on':''}" id="themeDark">🌙 ليلي</button></div>
+  <div class="sect-title"><span class="dot"></span> حجم الخط</div>
+  <div class="tools">${[100,115,130].map(f=>`<button class="chip ${a.font===f?'on':''}" data-font="${f}">${f===100?'عادي':f===115?'كبير':'أكبر'} ${f}%</button>`).join('')}</div>
+  <p class="hint">يُحفظ اختيارك على جهازك ويطبق على التطبيق كله، لراحة العين وكبار السن.</p>
+  <div class="ayah"><div class="txt">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div></div>
+  </div>`;
+  featBack();
+  $('#themeLight').onclick=()=>{a.dark=false;lsSet('appearance',a);applyAppearance();renderAppearance();};
+  $('#themeDark').onclick=()=>{a.dark=true;lsSet('appearance',a);applyAppearance();renderAppearance();};
+  app.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{a.font=+b.dataset.font;lsSet('appearance',a);applyAppearance();renderAppearance();});
+}
+
+/* ---------- اختبارات الحفظ ---------- */
+let quizState=null;
+function shuffle(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+async function renderQuiz(){
+  app.innerHTML=featTop('🧩 اختبار حفظ')+'<p class="hint">جارٍ تجهيز الأسئلة…</p>';featBack();
+  let surahs;try{surahs=await loadAllSurahs();}catch(e){app.innerHTML=featTop('🧩 اختبار حفظ')+'<p class="hint">تعذّر التحميل، تحقق من الاتصال.</p>';featBack();return;}
+  const pool=surahs.filter(s=>s.ayahs.length>=5);
+  const score=lsGet('quizScore',{right:0,total:0});
+  app.innerHTML=featTop('🧩 اختبار حفظ')+`
+  <p class="hint">نتيجتك المحفوظة: ${score.right} صح من ${score.total} سؤالًا. اختر نوع الاختبار:</p>
+  <div class="feat-card" style="text-align:center">
+    <button class="bigbtn" id="quizComplete">✍️ أكمل الآية</button>
+    <button class="bigbtn green" id="quizOrder" style="margin-top:10px">🔢 رتّب الآيات</button>
+  </div><div id="quizBox"></div>`;
+  featBack();
+  $('#quizComplete').onclick=()=>quizComplete(pool);
+  $('#quizOrder').onclick=()=>quizOrder(pool);
+}
+function quizAnswer(ok,box,again){
+  const score=lsGet('quizScore',{right:0,total:0});score.total++;if(ok)score.right++;lsSet('quizScore',score);
+  box.insertAdjacentHTML('beforeend',`<p class="hint" style="font-size:18px">${ok?'🎉 أحسنت! إجابة صحيحة':'💪 لا بأس، راجع الآية وحاول مرة أخرى'} — نتيجتك ${score.right}/${score.total}</p>
+  <button class="bigbtn small" id="quizAgain">سؤال جديد</button>`);
+  $('#quizAgain').onclick=again;
+}
+function quizComplete(pool){
+  const box=$('#quizBox');
+  let s,a,words;
+  for(let tries=0;tries<40;tries++){s=pool[Math.floor(Math.random()*pool.length)];
+    a=s.ayahs[Math.floor(Math.random()*s.ayahs.length)];words=a.text.split(/\s+/).filter(Boolean);
+    if(words.length>=6)break;}
+  const cut=Math.max(2,Math.floor(words.length/2));
+  const head=words.slice(0,cut).join(' '),tail=words.slice(cut,cut+4).join(' ');
+  const opts=new Set([tail]);
+  while(opts.size<4){const s2=pool[Math.floor(Math.random()*pool.length)];
+    const a2=s2.ayahs[Math.floor(Math.random()*s2.ayahs.length)];
+    const w2=a2.text.split(/\s+/).filter(Boolean);
+    if(w2.length>=4)opts.add(w2.slice(0,4).join(' '));}
+  box.innerHTML=`<div class="feat-card"><p class="hint">سورة ${esc(s.name)} — الآية ${a.i}: أكمل الآية</p>
+    <p class="hadith-text">${esc(head)} …</p>
+    ${shuffle([...opts]).map(o=>`<button class="search-hit feat-card" data-opt="${esc(o)}"><span>${esc(o)} …</span></button>`).join('')}</div>`;
+  box.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{
+    const ok=b.dataset.opt===tail;
+    box.querySelectorAll('[data-opt]').forEach(x=>{x.disabled=true;if(x.dataset.opt===tail)x.classList.add('quiz-right');});
+    if(!ok)b.classList.add('quiz-wrong');
+    quizAnswer(ok,box,()=>quizComplete(pool));
+  });
+}
+function quizOrder(pool){
+  const box=$('#quizBox');
+  const s=pool[Math.floor(Math.random()*pool.length)];
+  const start=Math.floor(Math.random()*(s.ayahs.length-3));
+  const seq=s.ayahs.slice(start,start+4);
+  let picked=[];
+  box.innerHTML=`<div class="feat-card"><p class="hint">سورة ${esc(s.name)}: اضغط الآيات بترتيبها الصحيح في المصحف</p>
+    ${shuffle(seq).map(a=>`<button class="search-hit feat-card" data-ord="${a.i}"><span>${esc(a.text)}</span></button>`).join('')}
+    <p class="hint" id="ordProgress">اخترت 0 من 4</p></div>`;
+  box.querySelectorAll('[data-ord]').forEach(b=>b.onclick=()=>{
+    if(b.disabled)return;b.disabled=true;b.classList.add('quiz-picked');picked.push(+b.dataset.ord);
+    $('#ordProgress').textContent='اخترت '+picked.length+' من 4';
+    if(picked.length===4){
+      const ok=seq.every((a,i)=>picked[i]===a.i);
+      quizAnswer(ok,box,()=>quizOrder(pool));
+    }
+  });
+}
+applyAppearance();
