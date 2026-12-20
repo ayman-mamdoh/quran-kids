@@ -1456,27 +1456,33 @@ function gpsLocate(done){
 }
 /* ---------------- الأذان ---------------- */
 const MUEZZINS=[
-  {id:'makkah',name:'مكة — الحرم المكي (علي بن أحمد ملا)',url:'https://prayertime.live/audio/adhan/093-ali-ibn-ahmad-mala-1.mp3'},
-  {id:'madinah',name:'المدينة — المسجد النبوي',url:'https://prayertime.live/audio/adhan/031-adhan-al-haram-al-madani-1.mp3'},
-  {id:'refaat-cairo',name:'القاهرة — محمد رفعت',url:'https://archive.org/download/Encyclopedia-of-Sheikh.Mohammed-Rifat/00-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86/00-1-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86%20%D8%A7%D9%84%D8%A7%D9%88%D9%84%20%D8%A7%D9%84%D9%85%D8%B4%D9%87%D9%88%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%A7%D8%B5%D9%84%D9%8A%D8%A9.mp3'},
-  {id:'ozcan',name:'الأسلوب التركي — حافظ مصطفى أوزجان',url:'https://cdn.aladhan.com/audio/adhans/a2.mp3'},
-  {id:'afasy',name:'مشاري راشد العفاسي',url:'https://cdn.aladhan.com/audio/adhans/a9.mp3'},
-  {id:'nafees',name:'أحمد النفيس',url:'https://cdn.aladhan.com/audio/adhans/a1.mp3'},
-  {id:'afasy-dubai',name:'العفاسي — تلفزيون دبي',url:'https://cdn.aladhan.com/audio/adhans/a4.mp3'},
-  {id:'afasy2',name:'العفاسي — تسجيل آخر',url:'https://cdn.aladhan.com/audio/adhans/a7.mp3'},
-  {id:'zahrani',name:'منصور الزهراني',url:'https://cdn.aladhan.com/audio/adhans/a11-mansour-al-zahrani.mp3'}
+  {id:'makkah',name:'مكة — الحرم المكي (علي بن أحمد ملا)',url:'https://prayertime.live/audio/adhan/093-ali-ibn-ahmad-mala-1.mp3',takbir:17},
+  {id:'madinah',name:'المدينة — المسجد النبوي',url:'https://prayertime.live/audio/adhan/031-adhan-al-haram-al-madani-1.mp3',takbir:15},
+  {id:'refaat-cairo',name:'القاهرة — محمد رفعت',url:'https://archive.org/download/Encyclopedia-of-Sheikh.Mohammed-Rifat/00-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86/00-1-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86%20%D8%A7%D9%84%D8%A7%D9%88%D9%84%20%D8%A7%D9%84%D9%85%D8%B4%D9%87%D9%88%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%A7%D8%B5%D9%84%D9%8A%D8%A9.mp3',takbir:22},
+  {id:'ozcan',name:'الأسلوب التركي — حافظ مصطفى أوزجان',url:'https://cdn.aladhan.com/audio/adhans/a2.mp3',takbir:16},
+  {id:'afasy',name:'مشاري راشد العفاسي',url:'https://cdn.aladhan.com/audio/adhans/a9.mp3',takbir:14},
+  {id:'nafees',name:'أحمد النفيس',url:'https://cdn.aladhan.com/audio/adhans/a1.mp3',takbir:15},
+  {id:'afasy-dubai',name:'العفاسي — تلفزيون دبي',url:'https://cdn.aladhan.com/audio/adhans/a4.mp3',takbir:14},
+  {id:'afasy2',name:'العفاسي — تسجيل آخر',url:'https://cdn.aladhan.com/audio/adhans/a7.mp3',takbir:14},
+  {id:'zahrani',name:'منصور الزهراني',url:'https://cdn.aladhan.com/audio/adhans/a11-mansour-al-zahrani.mp3',takbir:15}
 ];
 function adhanState(){
   try{const a=JSON.parse(localStorage.getItem('qk.adhan')||'null');if(a)return a;}catch(e){}
-  return {on:false,muezzin:'afasy',prayers:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},notify:false};
+  return {on:false,muezzin:'afasy',mode:'full',prayers:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},notify:false};
 }
 function saveAdhan(a){try{localStorage.setItem('qk.adhan',JSON.stringify(a));}catch(e){}}
 const adhanAudio=new Audio();adhanAudio.preload='auto';
+function startAdhan(m,mode){
+  adhanAudio.ontimeupdate=null;
+  adhanAudio.src=m.url;adhanAudio.currentTime=0;
+  if(mode==='takbir'){const limit=m.takbir||15;
+    adhanAudio.ontimeupdate=()=>{if(adhanAudio.currentTime>=limit){adhanAudio.pause();adhanAudio.currentTime=0;adhanAudio.ontimeupdate=null;}};}
+  return adhanAudio.play();
+}
 function playAdhan(prayerName){
   const a=adhanState();const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
   stopAll();stopAdhkarAudio();
-  adhanAudio.src=m.url;adhanAudio.currentTime=0;
-  adhanAudio.play().then(()=>toast('🕌 حان وقت صلاة '+prayerName+' — الأذان بصوت '+m.name,6000))
+  startAdhan(m,a.mode).then(()=>toast('🕌 حان وقت صلاة '+prayerName+' — الأذان بصوت '+m.name,6000))
     .catch(()=>toast('🕌 حان وقت صلاة '+prayerName+' — اضغط تشغيل الأذان في صفحة المواقيت',6000));
   if(a.notify&&'Notification' in window&&Notification.permission==='granted'){
     const title='حان وقت صلاة '+prayerName;
@@ -1556,6 +1562,8 @@ function renderPrayer(){
     <label class="adhan-row"><input type="checkbox" id="adOn" ${ad.on?'checked':''}> تشغيل الأذان تلقائيًا عند وقت الصلاة</label>
     <label class="adhan-row">المؤذن
       <select id="adMuezzin">${MUEZZINS.map(m=>`<option value="${m.id}" ${m.id===ad.muezzin?'selected':''}>${m.name}</option>`).join('')}</select></label>
+    <label class="adhan-row">مدة الأذان
+      <select id="adMode"><option value="full" ${ad.mode!=='takbir'?'selected':''}>الأذان كاملًا</option><option value="takbir" ${ad.mode==='takbir'?'selected':''}>أول تكبيرتين فقط</option></select></label>
     <div class="adhan-prayers">${[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']].map(n=>`<label><input type="checkbox" data-adp="${n[0]}" ${ad.prayers[n[0]]?'checked':''}> ${n[1]}</label>`).join('')}</div>
     <div class="adhan-btns">
       <button class="bigbtn small" id="adPreview">▶ استمع للمؤذن</button>
@@ -1579,10 +1587,11 @@ function renderPrayer(){
       toast('الأذان مفعّل — اترك التطبيق مفتوحًا أو في الخلفية',3500);initAdhanScheduler();}
     else toast('أُوقف الأذان التلقائي');};
   $('#adMuezzin').onchange=e=>{const a=adhanState();a.muezzin=e.target.value;saveAdhan(a);};
+  $('#adMode').onchange=e=>{const a=adhanState();a.mode=e.target.value;saveAdhan(a);toast(e.target.value==='takbir'?'سيُشغَّل أول تكبيرتين فقط':'سيُشغَّل الأذان كاملًا');};
   app.querySelectorAll('[data-adp]').forEach(cb=>cb.onchange=()=>{const a=adhanState();a.prayers[cb.dataset.adp]=cb.checked;saveAdhan(a);});
   $('#adPreview').onclick=()=>{const a=adhanState();const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
-    stopAll();stopAdhkarAudio();adhanAudio.src=m.url;adhanAudio.currentTime=0;
-    adhanAudio.play().then(()=>toast('الأذان بصوت '+m.name)).catch(()=>toast('تعذّر تشغيل الصوت — تحقق من الاتصال أول مرة'));};
+    stopAll();stopAdhkarAudio();
+    startAdhan(m,a.mode).then(()=>toast('الأذان بصوت '+m.name+(a.mode==='takbir'?' — أول تكبيرتين فقط':''))).catch(()=>toast('تعذّر تشغيل الصوت — تحقق من الاتصال أول مرة'));};
   $('#adStop').onclick=()=>{adhanAudio.pause();adhanAudio.currentTime=0;};
   $('#adNotify').onclick=async()=>{
     if(!('Notification' in window)){toast('هذا المتصفح لا يدعم التنبيهات',3500);return;}
