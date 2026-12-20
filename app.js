@@ -1178,6 +1178,7 @@ function openSettings() {
 
 /* ---------------- قيم القرآن (الكتاب) ---------------- */
 let qiyamIndex = null, qiyamPage = 1;
+const QIYAM_PAGES = 415; // نسخة 415 صفحة، الترقيم المطبوع = رقم صفحة PDF
 async function loadQiyamIndex() {
   if (qiyamIndex) return qiyamIndex;
   const r = await fetch('data/qiyam-index.json', { cache: 'force-cache' });
@@ -1201,24 +1202,40 @@ async function renderQiyamHome() {
   app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
     <h2>📚 قيم القرآن</h2><span style="width:42px"></span></div>
     <img class="qiyam-cover" src="data/qiyam-cover.jpg" alt="غلاف كتاب قيم القرآن">
-    <p class="qiyam-sub">دراسة في الألفاظ والسياق — إعداد أيمن ممدوح إمام · 41 فصلًا في قيم القرآن</p>
+    <p class="qiyam-sub">دراسة في الألفاظ والسياق — إعداد أيمن ممدوح إمام · 41 فصلًا في قيم القرآن · 415 صفحة</p>
+    <div class="qiyam-nav">
+      <button class="bigbtn small" id="qPrev">◀ التالية</button>
+      <span id="qPageLbl" class="qiyam-pglbl"></span>
+      <button class="bigbtn small" id="qNext">السابقة ▶</button>
+    </div>
+    <div id="qCanvasWrap" class="qiyam-wrap"><button class="qiyam-tap tap-next" id="qTapNext" aria-label="الصفحة التالية"></button><button class="qiyam-tap tap-prev" id="qTapPrev" aria-label="الصفحة السابقة"></button></div>
+    <p class="hint">الكتاب مفتوح أمامك مباشرة — قلّب بالسحب أو اضغط يمين/يسار الصفحة، أو اختر فصلًا من الأسفل.</p>
     <input id="qSearch" class="qiyam-search" type="search" placeholder="ابحث في الكتاب… (مثال: الصبر)">
     <div id="qResults"></div>
     <div class="sect-title"><span class="dot"></span> فصول الكتاب</div>
     <div id="qChapters"><p class="hint">جارٍ تحميل فهرس الكتاب…</p></div>`;
   $('#qBack').onclick = () => { renderHome(); window.scrollTo(0, 0); };
+  // العرض المباشر: يفتح الكتاب فورًا دون أي زر إظهار (آخر صفحة أو الغلاف)
+  qiyamPage = Math.min(QIYAM_PAGES, Math.max(1, parseInt(localStorage.getItem('qk.qiyamPage') || '1', 10) || 1));
+  const flipHome = d => { const n = Math.min(QIYAM_PAGES, Math.max(1, qiyamPage + d)); if (n !== qiyamPage) { qiyamPage = n; drawQiyamPage(d); } };
+  $('#qPrev').onclick = () => flipHome(1); $('#qNext').onclick = () => flipHome(-1);
+  $('#qTapNext').onclick = () => flipHome(1); $('#qTapPrev').onclick = () => flipHome(-1);
+  let txH = null; const wrapH = $('#qCanvasWrap');
+  wrapH.addEventListener('touchstart', e => { txH = e.changedTouches[0].clientX; }, { passive: true });
+  wrapH.addEventListener('touchend', e => { if (txH === null) return; const dx = e.changedTouches[0].clientX - txH; txH = null; if (Math.abs(dx) > 45) flipHome(dx > 0 ? 1 : -1); }, { passive: true });
+  drawQiyamPage();
   let idx;
   try { idx = await loadQiyamIndex(); }
   catch (e) { $('#qChapters').innerHTML = '<p class="hint">تعذّر تحميل الكتاب، تحقق من الاتصال ثم أعد المحاولة.</p>'; return; }
   const lastPage = parseInt(localStorage.getItem('qk.qiyamPage') || '0', 10);
   $('#qChapters').innerHTML =
-    (lastPage > 1 ? `<button class="qiyam-ch resume-ch" data-pdfpage="${lastPage}">▶ تابع القراءة من صفحة ${lastPage - 1}</button>` : '') +
+    (lastPage > 1 ? `<button class="qiyam-ch resume-ch" data-pdfpage="${lastPage}">▶ تابع القراءة من صفحة ${lastPage}</button>` : '') +
     idx.chapters.map(c =>
       `<button class="qiyam-ch" data-pdfpage="${c.pdfPage}"><span>${esc(c.title)}</span><span class="qiyam-pg">ص ${c.page}</span></button>`).join('') +
     `<div class="sect-title"><span class="dot"></span> ملحقات الكتاب</div>
      <button class="qiyam-ch" id="qTableBtn"><span>📊 جدول الحصيلة الكامل (PDF)</span><span class="qiyam-pg">صفحتان</span></button>
      <a class="qiyam-ch qiyam-dl" href="data/qiyam-coding-sheet.xlsx" download="ورقة التكويد الكاملة.xlsx"><span>📗 ورقة التكويد الكاملة (Excel)</span><span class="qiyam-pg">تنزيل ⬇</span></a>`;
-  app.querySelectorAll('[data-pdfpage]').forEach(b => b.onclick = () => openQiyamPage(+b.dataset.pdfpage));
+  app.querySelectorAll('[data-pdfpage]').forEach(b => b.onclick = () => jumpQiyamPage(+b.dataset.pdfpage));
   $('#qTableBtn').onclick = () => openQiyamTable(1);
   const inp = $('#qSearch');
   inp.oninput = () => {
@@ -1228,20 +1245,25 @@ async function renderQiyamHome() {
     const hits = [];
     idx.pageText.forEach((t, i) => {
       const nt = normAr(t); const at = nt.indexOf(q);
-      if (at >= 0 && hits.length < 30) hits.push({ pdfPage: i + 1, printed: i, snip: t.slice(Math.max(0, at - 40), at + q.length + 60) });
+      if (at >= 0 && hits.length < 30) hits.push({ pdfPage: i + 1, printed: i + 1, snip: t.slice(Math.max(0, at - 40), at + q.length + 60) });
     });
     box.innerHTML = hits.length
       ? `<div class="sect-title"><span class="dot"></span> نتائج البحث (${hits.length}${hits.length === 30 ? '+' : ''})</div>` +
         hits.map(h => `<button class="qiyam-ch" data-hit="${h.pdfPage}"><span class="qiyam-snip">…${esc(h.snip)}…</span><span class="qiyam-pg">ص ${h.printed}</span></button>`).join('')
       : '<p class="hint">لا نتائج لهذه الكلمة في الكتاب.</p>';
-    box.querySelectorAll('[data-hit]').forEach(b => b.onclick = () => openQiyamPage(+b.dataset.hit));
+    box.querySelectorAll('[data-hit]').forEach(b => b.onclick = () => jumpQiyamPage(+b.dataset.hit));
   };
   window.scrollTo(0, 0);
 }
 /* عارض الكتاب: عارض PDF الأصلي في المتصفح (يرسم العربية المتصلة صحيحة؛
    PDF.js كان يفكك حروف الخط العربي المضغوط في هذا الملف) */
+function jumpQiyamPage(pdfPage) {
+  qiyamPage = Math.min(Math.max(1, pdfPage), QIYAM_PAGES);
+  if ($('#qCanvasWrap')) { drawQiyamPage(); $('#qCanvasWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else openQiyamPage(qiyamPage);
+}
 async function openQiyamPage(pdfPage) {
-  qiyamPage = Math.min(Math.max(1, pdfPage), 374);
+  qiyamPage = Math.min(Math.max(1, pdfPage), QIYAM_PAGES);
   app.innerHTML = `<div class="topbar"><button class="iconbtn" id="qBack" aria-label="رجوع">↩</button>
     <h2>قيم القرآن</h2><span style="width:42px"></span></div>
     <div class="qiyam-nav">
@@ -1253,7 +1275,7 @@ async function openQiyamPage(pdfPage) {
     <p class="hint">قلّب بالسحب أو اضغط يمين/يسار الصفحة. النص الأصلي كما هو، وبعد أول فتح يعمل بدون نت.
       <a href="data/qiyam-alquran.pdf#page=${qiyamPage}" target="_blank" rel="noopener">فتح بملء الشاشة</a></p>`;
   $('#qBack').onclick = renderQiyamHome;
-  const flip = d => { const n = Math.min(374, Math.max(1, qiyamPage + d)); if (n !== qiyamPage) { qiyamPage = n; drawQiyamPage(d); } };
+  const flip = d => { const n = Math.min(QIYAM_PAGES, Math.max(1, qiyamPage + d)); if (n !== qiyamPage) { qiyamPage = n; drawQiyamPage(d); } };
   $('#qPrev').onclick = () => flip(1); $('#qNext').onclick = () => flip(-1);
   $('#qTapNext').onclick = () => flip(1); $('#qTapPrev').onclick = () => flip(-1);
   let tx = null; const wrapEl = $('#qCanvasWrap');
@@ -1278,9 +1300,9 @@ function drawQiyamPage(dir) {
   const wrap = $('#qCanvasWrap'); if (!wrap) return;
   try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
   const lbl = $('#qPageLbl');
-  if (lbl) lbl.textContent = `صفحة ${Math.max(0, qiyamPage - 1)} من 373`;
+  if (lbl) lbl.textContent = `صفحة ${qiyamPage} من ${QIYAM_PAGES}`;
   drawPdfFrame(wrap, 'data/qiyam-alquran.pdf', qiyamPage, 'قيم القرآن', dir);
-  const pv = $('#qPrev'), nx = $('#qNext'); if (pv) pv.disabled = qiyamPage >= 374; if (nx) nx.disabled = qiyamPage <= 1;
+  const pv = $('#qPrev'), nx = $('#qNext'); if (pv) pv.disabled = qiyamPage >= QIYAM_PAGES; if (nx) nx.disabled = qiyamPage <= 1;
 }
 /* جدول الحصيلة الكامل: PDF صفحتان يظهر مباشرة بعارض المتصفح الأصلي */
 let qiyamTablePage = 1;
