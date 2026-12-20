@@ -3,13 +3,13 @@
    - الصوت من cdn.islamic.network وMP3Quran: يُخزَّن وقت التشغيل (cache-first)،
      فكل آية تُشغَّل أو تُنزَّل بزر «تنزيل للاستخدام بدون نت» تبقى متاحة بدون نت.
    عند تغيير أي ملف من الهيكل ارفع رقم إصدار SHELL حتى يصل التحديث للمستخدمين. */
-const SHELL = 'qk-shell-v19';
+const SHELL = 'qk-shell-v21';
 const BOOK = 'qk-book-v2'; // v2: نسخة PDF مهيأة للعرض السريع (linearized) // كتاب قيم القرآن + فهرسه + عارض PDF
 const AUDIO = 'qk-audio-v1'; // لا تغيّر هذا الاسم: يحفظ الصوت المنزَّل سابقًا
 const TAFSIR = 'qk-tafsir-v1'; // تفسير وترجمة الآيات التي فُتحت سابقًا
 const CORE = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'favicon.svg',
-  'data/quran.json', 'data/tabarak.json', 'data/qadsamia.json', 'fonts/amiri-quran.ttf', 'fonts/baloo-ar.woff2',
+  'data/quran.json','data/adhkar.json', 'data/tabarak.json', 'data/qadsamia.json', 'fonts/amiri-quran.ttf', 'fonts/baloo-ar.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 
@@ -32,6 +32,14 @@ self.addEventListener('activate', e => {
   })());
 });
 
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) if ('focus' in c) return c.focus();
+    if (clients.openWindow) return clients.openWindow('./');
+  }));
+});
+
 self.addEventListener('message', e => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
@@ -41,7 +49,10 @@ function isAudio(url) {
   return (url.hostname === 'cdn.islamic.network' && url.pathname.includes('/quran/audio/')) ||
     (url.hostname.endsWith('.mp3quran.net') && url.pathname.endsWith('.mp3')) ||
     (url.hostname === 'api.mp3quran.net' && url.pathname.endsWith('/ayah-timings')) ||
-    url.pathname.includes('/data/refaat/');
+    url.pathname.includes('/data/refaat/') || url.pathname.includes('/data/adhkar/') ||
+    (url.hostname === 'cdn.aladhan.com' && url.pathname.endsWith('.mp3')) ||
+    (url.hostname === 'prayertime.live' && url.pathname.includes('/audio/adhan/')) ||
+    (url.hostname.endsWith('.archive.org') && url.pathname.endsWith('.mp3'));
 }
 
 async function fetchAndCacheAudio(cache, key) {

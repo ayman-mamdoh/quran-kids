@@ -125,13 +125,20 @@ function renderHome() {
       <p>قراءة وتلاوة وحفظ وتفسير بإذن الله</p>
     </div>
   </div>
+  <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
+  <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
+  <div class="home-tiles">
+    <button class="home-tile prayer-home" id="prayerHome"><span class="ht-ic">🕌</span><span class="ht-t">مواقيت الصلاة والقبلة</span><span class="ht-s">GPS وبطريقة أوقاف بلدك، مع الأذان</span></button>
+    <button class="home-tile hijri-home" id="hijriHome"><span class="ht-ic">🌙</span><span class="ht-t">التقويم الهجري</span><span class="ht-s">حسب بلدك وموقعك والمناسبات</span></button>
+    <button class="home-tile adhkar-home" id="adhkarHome"><span class="ht-ic">🤲</span><span class="ht-t">أذكار الصباح والمساء</span><span class="ht-s">مكتوبة وصوتية مع عدّاد</span></button>
+    <button class="home-tile card-home" id="cardHome"><span class="ht-ic">💌</span><span class="ht-t">بطاقة اليوم</span><span class="ht-s">راسل من تحب — تتجدد كل يوم</span></button>
+  </div>
+  <div class="sect-title"><span class="dot"></span> القرآن والحفظ</div>
   ${last ? `<div class="resume" id="resume">
       <div><div class="t">تابع من حيث توقفت</div><div class="s">سورة ${esc(last.name)}</div></div>
       <button class="go">تابع ▶</button>
     </div>` : ''}
   ${dlAllBoxHtml()}
-  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
-    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
     <div class="sect-title"><span class="dot"></span> اختر سورة <span style="margin-inline-start:auto;font-size:13px;color:#4a6a86">أتممت ${doneCount} من ${surahs.length}</span></div>
   <div class="grid">
     ${surahs.map((s, i) => `
@@ -143,6 +150,9 @@ function renderHome() {
         <div class="sub">${ayahCount(s.ayahs.length)}</div>
       </div>`).join('')}
   </div>
+  <div class="sect-title"><span class="dot"></span> الكتاب</div>
+  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
+    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
     التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
@@ -152,6 +162,11 @@ function renderHome() {
   if (r) r.onclick = () => openSurah(state.last);
   bindDlAll();
   const qh = $('#qiyamHome'); if (qh) { qh.onclick = renderQiyamHome; qh.addEventListener('pointerdown', preloadQiyamBook); }
+  const ph = $('#prayerHome'); if (ph) ph.onclick = renderPrayer;
+  const hh = $('#hijriHome'); if (hh) hh.onclick = () => renderHijri();
+  const ah = $('#adhkarHome'); if (ah) ah.onclick = () => renderAdhkar();
+  const ch = $('#cardHome'); if (ch) ch.onclick = () => renderCard();
+  setTimeout(fillTodayStrip, 0);
 }
 
 /* ---------------- شاشة السورة ---------------- */
@@ -1216,3 +1231,633 @@ async function boot() {
 }
 window.__qk = { audio, state };
 boot();
+
+/* ================= مواقيت الصلاة والقبلة والأذكار ================= */
+/* الطرق بمعايير الجهات الرسمية لكل بلد: مصر هيئة المساحة (فجر 19.5/عشاء 17.5)،
+   عُمان وزارة الأوقاف والشؤون الدينية (18/18 + احتياط 5 دقائق للظهر والعصر والمغرب)،
+   السعودية تقويم أم القرى (فجر 18.5، عشاء 90 دقيقة بعد المغرب و120 في رمضان)، وباقي البلدان بمعايير جهاتها. */
+const PRAYER_METHODS = {
+  EG:{name:'مصر',auth:'الهيئة المصرية العامة للمساحة — وزارة الأوقاف',fajr:19.5,isha:17.5,city:'القاهرة',lat:30.0444,lon:31.2357,tz:'Africa/Cairo'},
+  OM:{name:'عُمان',auth:'وزارة الأوقاف والشؤون الدينية — عُمان',fajr:18,isha:18,adj:{dhuhr:5,asr:5,maghrib:5},city:'صلالة',lat:17.0151,lon:54.0924,tz:'Asia/Muscat'},
+  SA:{name:'السعودية',auth:'تقويم أم القرى — السعودية',fajr:18.5,ishaMin:90,city:'مكة المكرمة',lat:21.4225,lon:39.8262,tz:'Asia/Riyadh'},
+  AE:{name:'الإمارات',auth:'الهيئة العامة للشؤون الإسلامية والأوقاف',fajr:18.2,isha:18.2,city:'أبوظبي',lat:24.4539,lon:54.3773,tz:'Asia/Dubai'},
+  KW:{name:'الكويت',auth:'وزارة الأوقاف والشؤون الإسلامية — الكويت',fajr:18,isha:17.5,city:'مدينة الكويت',lat:29.3759,lon:47.9774,tz:'Asia/Kuwait'},
+  QA:{name:'قطر',auth:'وزارة الأوقاف والشؤون الإسلامية — قطر',fajr:18,ishaMin:90,city:'الدوحة',lat:25.2854,lon:51.5310,tz:'Asia/Qatar'},
+  BH:{name:'البحرين',auth:'وزارة العدل والشؤون الإسلامية — البحرين',fajr:19.5,ishaMin:90,city:'المنامة',lat:26.2285,lon:50.5860,tz:'Asia/Bahrain'},
+  JO:{name:'الأردن',auth:'وزارة الأوقاف والشؤون والمقدسات الإسلامية — الأردن',fajr:18,isha:18,city:'عمّان',lat:31.9454,lon:35.9284,tz:'Asia/Amman'},
+  PS:{name:'فلسطين',auth:'وزارة الأوقاف والشؤون الدينية — فلسطين',fajr:18,isha:18,city:'القدس',lat:31.7683,lon:35.2137,tz:'Asia/Hebron'},
+  LB:{name:'لبنان',auth:'دار الفتوى — لبنان',fajr:19.5,isha:17.5,city:'بيروت',lat:33.8938,lon:35.5016,tz:'Asia/Beirut'},
+  SY:{name:'سوريا',auth:'وزارة الأوقاف — سوريا',fajr:18,isha:17,city:'دمشق',lat:33.5138,lon:36.2765,tz:'Asia/Damascus'},
+  IQ:{name:'العراق',auth:'ديوان الوقف السني — العراق',fajr:18,isha:17,city:'بغداد',lat:33.3152,lon:44.3661,tz:'Asia/Baghdad'},
+  YE:{name:'اليمن',auth:'وزارة الأوقاف والإرشاد — اليمن',fajr:18,isha:16,adj:{dhuhr:10,maghrib:10},city:'صنعاء',lat:15.3694,lon:44.1910,tz:'Asia/Aden'},
+  LY:{name:'ليبيا',auth:'الهيئة العامة للأوقاف — ليبيا',fajr:18.5,isha:18.5,city:'طرابلس',lat:32.8966,lon:13.1300,tz:'Africa/Tripoli'},
+  TN:{name:'تونس',auth:'وزارة الشؤون الدينية — تونس',fajr:18,isha:18,city:'تونس',lat:36.8065,lon:10.1815,tz:'Africa/Tunis'},
+  DZ:{name:'الجزائر',auth:'وزارة الشؤون الدينية والأوقاف — الجزائر',fajr:18,isha:17,city:'الجزائر العاصمة',lat:36.7538,lon:3.0588,tz:'Africa/Algiers'},
+  MA:{name:'المغرب',auth:'وزارة الأوقاف والشؤون الإسلامية — المغرب',fajr:19,isha:17,city:'الرباط',lat:34.0209,lon:-6.8416,tz:'Africa/Casablanca'},
+  SD:{name:'السودان',auth:'وزارة الشؤون الدينية والأوقاف — السودان',fajr:19.5,isha:17.5,city:'الخرطوم',lat:15.5007,lon:32.5599,tz:'Africa/Khartoum'},
+  TR:{name:'تركيا',auth:'رئاسة الشؤون الدينية (ديانت) — تركيا',fajr:18,isha:17,city:'أنقرة',lat:39.9334,lon:32.8597,tz:'Europe/Istanbul'},
+  ID:{name:'إندونيسيا',auth:'وزارة الشؤون الدينية (كيمناغ) — إندونيسيا',fajr:20,isha:18,city:'جاكرتا',lat:-6.2088,lon:106.8456,tz:'Asia/Jakarta'},
+  MY:{name:'ماليزيا',auth:'جاكيم — ماليزيا',fajr:20,isha:18,city:'كوالالمبور',lat:3.1390,lon:101.6869,tz:'Asia/Kuala_Lumpur'},
+  PK:{name:'باكستان',auth:'جامعة العلوم الإسلامية كراتشي',fajr:18,isha:18,city:'إسلام آباد',lat:33.7294,lon:73.0931,tz:'Asia/Karachi'},
+  IN:{name:'الهند',auth:'جامعة العلوم الإسلامية كراتشي',fajr:18,isha:18,city:'نيودلهي',lat:28.6139,lon:77.2090,tz:'Asia/Kolkata'},
+  BD:{name:'بنغلاديش',auth:'المؤسسة الإسلامية — بنغلاديش',fajr:18,isha:18,city:'دكا',lat:23.8103,lon:90.4125,tz:'Asia/Dhaka'},
+  US:{name:'أمريكا الشمالية',auth:'الجمعية الإسلامية لأمريكا الشمالية ISNA',fajr:15,isha:15,city:'نيويورك',lat:40.7128,lon:-74.0060,tz:'America/New_York'},
+  GB:{name:'بريطانيا وأوروبا',auth:'رابطة العالم الإسلامي',fajr:18,isha:17,city:'لندن',lat:51.5074,lon:-0.1278,tz:'Europe/London'},
+  MWL:{name:'رابطة العالم الإسلامي',auth:'رابطة العالم الإسلامي',fajr:18,isha:17,city:'مكة المكرمة',lat:21.4225,lon:39.8262,tz:'Asia/Riyadh'}
+};
+/* حدود تقريبية لاكتشاف البلد من GPS (الأصغر أولًا) */
+const COUNTRY_BOXES=[['QA',24.4,26.3,50.7,51.7],['BH',25.5,26.5,50.3,50.9],['KW',28.5,30.2,46.5,48.5],['LB',33.0,34.7,35.1,36.7],['PS',29.4,33.4,34.2,35.6],['AE',22.5,26.5,51.5,56.5],['OM',16.5,26.5,51.9,60.0],['JO',29.0,33.4,34.9,39.3],['EG',22.0,31.7,24.7,36.9],['SA',16.0,32.2,34.5,55.7],['IQ',29.0,37.4,38.8,48.6],['SY',32.0,37.3,35.7,42.4],['YE',12.0,19.0,42.5,55.0],['TR',35.8,42.2,25.7,45.0],['LY',19.5,33.2,9.3,25.2],['TN',30.2,37.4,7.5,11.6],['DZ',18.9,37.1,-8.7,12.0],['MA',27.6,35.9,-17.0,-1.0],['SD',8.7,22.2,21.8,38.6],['ID',-11,6,95,141],['MY',0.8,7.4,99.6,119.3],['PK',23.5,37.1,60.9,77.8],['BD',20.6,26.6,88.0,92.7],['IN',6.7,35.5,68.1,97.4],['US',24,50,-125,-66],['GB',49.8,58.7,-8.6,1.8]];
+function countryFromCoords(lat,lon){for(const b of COUNTRY_BOXES){if(lat>=b[1]&&lat<=b[2]&&lon>=b[3]&&lon<=b[4])return b[0];}return 'MWL';}
+function prayerState(){
+  try{const p=JSON.parse(localStorage.getItem('qk.prayer')||'null');if(p&&p.lat)return p;}catch(e){}
+  return {lat:17.0151,lon:54.0924,label:'صلالة، عُمان (افتراضي — فعّل GPS لموقعك)',cc:'OM',tz:'Asia/Muscat',asr:1,gps:false};
+}
+function savePrayer(p){try{localStorage.setItem('qk.prayer',JSON.stringify(p));}catch(e){}}
+const D2R=Math.PI/180;
+function sunPos(jd){const D=jd-2451545.0;const g=(357.529+0.98560028*D)%360;const q=(280.459+0.98564736*D)%360;
+  const L=(q+1.915*Math.sin(g*D2R)+0.020*Math.sin(2*g*D2R))%360;const e=23.439-0.00000036*D;
+  const RA=Math.atan2(Math.cos(e*D2R)*Math.sin(L*D2R),Math.cos(L*D2R))/D2R/15;
+  const decl=Math.asin(Math.sin(e*D2R)*Math.sin(L*D2R))/D2R;
+  let eqT=q/15-((RA%24)+24)%24;if(eqT>12)eqT-=24;if(eqT<-12)eqT+=24;
+  return {decl:decl,eqT:eqT};}
+function tzOffsetH(tz,date){
+  try{const s=new Intl.DateTimeFormat('en-US',{timeZone:tz,hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(date);
+  const m=s.match(/(\d+)\/(\d+)\/(\d+), (\d+):(\d+):(\d+)/);
+  const asUTC=Date.UTC(+m[3],+m[1]-1,+m[2],+m[4]%24,+m[5],+m[6]);
+  return (asUTC-date.getTime())/3600000;}catch(e){return -date.getTimezoneOffset()/60;}
+}
+function isRamadan(date){try{const p=prayerState();return hijriToday(p.cc,p.tz).month===9;}catch(e){return false;}}
+/* حساب المواقيت فلكيًا محليًا (يعمل بدون نت) بمعايير جهة البلد */
+function calcPrayerTimes(date,lat,lon,tz,method,asrFactor){
+  const off=tzOffsetH(tz,date);
+  const y=date.getFullYear(),mo=date.getMonth()+1,d=date.getDate();
+  const jd=Date.UTC(y,mo-1,d)/86400000+2440587.5-lon/360;
+  const sp=sunPos(jd);
+  const noon=12-off-sp.eqT-lon/15+off; /* الظهر بالتوقيت المحلي */
+  const dhuhr=12-sp.eqT-lon/15+off;
+  function hourAngle(angle){ /* angle: ارتفاع الشمس بالدرجات (سالب تحت الأفق) */
+    const cosH=(Math.sin(angle*D2R)-Math.sin(lat*D2R)*Math.sin(sp.decl*D2R))/(Math.cos(lat*D2R)*Math.cos(sp.decl*D2R));
+    if(cosH<-1||cosH>1)return null;
+    return Math.acos(cosH)/D2R/15;
+  }
+  const fajrH=hourAngle(-method.fajr), sunH=hourAngle(-0.833);
+  const asrAngle=Math.atan(1/(asrFactor+Math.tan(Math.abs(lat-sp.decl)*D2R)))/D2R;
+  const asrH=hourAngle(asrAngle);
+  const t={};
+  t.fajr=fajrH==null?null:dhuhr-fajrH;
+  t.sunrise=sunH==null?null:dhuhr-sunH;
+  t.dhuhr=dhuhr;
+  t.asr=asrH==null?null:dhuhr+asrH;
+  t.maghrib=sunH==null?null:dhuhr+sunH;
+  if(method.ishaMin){const mins=(method.ishaMin===90&&isRamadan(date))?120:method.ishaMin;t.isha=t.maghrib==null?null:t.maghrib+mins/60;}
+  else{const ih=hourAngle(-method.isha);t.isha=ih==null?null:dhuhr+ih;}
+  if(method.adj)for(const k in method.adj)if(t[k]!=null)t[k]+=method.adj[k]/60;
+  return t;
+}
+function fmtTime(h){if(h==null||isNaN(h))return '—';h=((h%24)+24)%24;let hh=Math.floor(h),mm=Math.round((h-hh)*60);
+  if(mm===60){mm=0;hh=(hh+1)%24;}
+  const suf=hh<12?'ص':'م';let h12=hh%12;if(h12===0)h12=12;
+  return h12+':'+String(mm).padStart(2,'0')+' '+suf;}
+function qiblaBearing(lat,lon){const kLat=21.4225*D2R,kLon=39.8262*D2R,phi=lat*D2R,dL=kLon-lon*D2R;
+  const y=Math.sin(dL),x=Math.cos(phi)*Math.tan(kLat)-Math.sin(phi)*Math.cos(dL);
+  return ((Math.atan2(y,x)/D2R)+360)%360;}
+function distToKaaba(lat,lon){const R=6371,dLa=(21.4225-lat)*D2R,dLo=(39.8262-lon)*D2R;
+  const a=Math.sin(dLa/2)**2+Math.cos(lat*D2R)*Math.cos(21.4225*D2R)*Math.sin(dLo/2)**2;
+  return Math.round(2*R*Math.asin(Math.sqrt(a)));}
+/* ---------------- التقويم الهجري حسب الموقع ----------------
+   السعودية: تقويم أم القرى الرسمي. مصر وعُمان وأكثر البلدان: ثبوت الشهر بالرؤية
+   وإعلان الجهة الرسمية، فلا يمكن الجزم بيوم بداية الشهر قبل إعلانه؛ لذلك نعرض
+   حساب أم القرى أساسًا مع إمكان تقديم/تأخير يوم أو يومين لكل بلد بعد إعلان وزارته،
+   ويُحفظ التعديل على الجهاز. التاريخ يُحسب بتوقيت موقعك لا توقيت جهازك إن اختلفا. */
+const HIJRI_METHODS={
+  SA:'تقويم أم القرى الرسمي — السعودية',
+  EG:'دار الإفتاء المصرية — الحساب الفلكي ورؤية الهلال',
+  OM:'وزارة الأوقاف والشؤون الدينية — عُمان: رؤية الهلال',
+  QA:'وزارة الأوقاف — قطر: رؤية الهلال',
+  AE:'الهيئة العامة للشؤون الإسلامية والأوقاف — رؤية الهلال',
+  KW:'وزارة الأوقاف — الكويت: رؤية الهلال',
+  JO:'دائرة الإفتاء العام — الأردن: رؤية الهلال',
+  MA:'وزارة الأوقاف — المغرب: رؤية الهلال'
+};
+const HIJRI_MONTHS=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+const HIJRI_OCCASIONS={'1-1':'رأس السنة الهجرية','1-9':'تاسوعاء','1-10':'عاشوراء','3-12':'المولد النبوي','7-27':'الإسراء والمعراج','8-15':'النصف من شعبان','9-1':'أول رمضان','9-21':'بدء العشر الأواخر','10-1':'عيد الفطر','12-8':'يوم التروية','12-9':'يوم عرفة','12-10':'عيد الأضحى','12-11':'أيام التشريق','12-12':'أيام التشريق','12-13':'أيام التشريق'};
+function hijriAdj(cc){try{const o=JSON.parse(localStorage.getItem('qk.hijriAdj')||'{}');return o[cc]||0;}catch(e){return 0;}}
+function setHijriAdj(cc,v){try{const o=JSON.parse(localStorage.getItem('qk.hijriAdj')||'{}');o[cc]=v;localStorage.setItem('qk.hijriAdj',JSON.stringify(o));}catch(e){}}
+/* تاريخ اليوم بتوقيت الموقع، ممثلًا بظهر UTC حتى لا يتدخل توقيت الجهاز */
+function locDate(tz,offsetDays){
+  try{const p=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const o={};p.forEach(x=>o[x.type]=+x.value);
+    return new Date(Date.UTC(o.year,o.month-1,o.day+(offsetDays||0),12));}
+  catch(e){const n=new Date();return new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()+(offsetDays||0),12));}
+}
+function hijriPartsAdj(gregDate,cc){
+  const shifted=new Date(gregDate.getTime()+hijriAdj(cc)*86400000);
+  try{const p=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{timeZone:'UTC',day:'numeric',month:'numeric',year:'numeric'}).formatToParts(shifted);
+    const o={};p.forEach(x=>o[x.type]=parseInt(x.value,10));return o;}catch(e){return {};}
+}
+function hijriToday(cc,tz){return hijriPartsAdj(locDate(tz),cc);}
+function hijriString(cc,tz){
+  const h=hijriToday(cc,tz);if(!h.month)return '';
+  return h.day+' '+HIJRI_MONTHS[h.month-1]+' '+h.year+' هـ';
+}
+function fillTodayStrip(){
+  const el=document.getElementById('todayStripTxt');if(!el)return;
+  try{
+    const p=prayerState();const method=PRAYER_METHODS[p.cc]||PRAYER_METHODS.MWL;
+    const t=calcPrayerTimes(new Date(),p.lat,p.lon,p.tz,method,p.asr||1);
+    const names=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+    const nowH=locNowHours(p.tz);
+    let next=names.find(n=>t[n[0]]!=null&&t[n[0]]>nowH)||names[0];
+    el.textContent=hijriString(p.cc,p.tz)+' · '+(PRAYER_METHODS[p.cc]?PRAYER_METHODS[p.cc].name:'')+' · الصلاة القادمة: '+next[1]+' '+fmtTime(t[next[0]]);
+  }catch(e){el.textContent='';}
+}
+function locNowHours(tz){
+  try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date());
+    const o={};p.forEach(x=>o[x.type]=+x.value);return (o.hour%24)+o.minute/60+o.second/3600;}
+  catch(e){const n=new Date();return n.getHours()+n.getMinutes()/60+n.getSeconds()/3600;}
+}
+let hijriView=null;
+function renderHijri(view){
+  stopAll();stopPrayerTimers();stopAdhkarAudio();
+  const p=prayerState();const cc=p.cc;
+  const todayG=locDate(p.tz);const todayH=hijriPartsAdj(todayG,cc);
+  if(view)hijriView=view;
+  if(!hijriView||hijriView.cc!==cc)hijriView={y:todayH.year,m:todayH.month,cc:cc};
+  /* إيجاد أول يوم ميلادي في الشهر الهجري المعروض بالبحث حول اليوم */
+  let first=null;
+  for(let off=-45;off<=45;off++){
+    const g=new Date(todayG.getTime()+off*86400000);const h=hijriPartsAdj(g,cc);
+    if(h.year===hijriView.y&&h.month===hijriView.m&&h.day===1){first=g;break;}
+  }
+  if(!first){hijriView={y:todayH.year,m:todayH.month,cc:cc};return renderHijri();}
+  const cells=[];let g=new Date(first);
+  while(true){const h=hijriPartsAdj(g,cc);
+    if(h.month!==hijriView.m||h.year!==hijriView.y)break;
+    cells.push({g:new Date(g),h:h});g=new Date(g.getTime()+86400000);
+    if(cells.length>31)break;}
+  const lead=(first.getUTCDay()+0)%7; /* الأسبوع يبدأ الأحد */
+  const adj=hijriAdj(cc);
+  const occList=cells.filter(c=>HIJRI_OCCASIONS[c.h.month+'-'+c.h.day]);
+  app.innerHTML=`
+  <div class="topbar"><button class="iconbtn" id="hBack" aria-label="رجوع">↩</button><h2>🌙 التقويم الهجري</h2><span style="width:44px"></span></div>
+  <div class="prayer-head">
+    <div class="prayer-loc">📍 ${esc(p.label)}</div>
+    <div class="hijri-today">${esc(hijriString(cc,p.tz))}</div>
+    <div class="prayer-hijri">${esc(new Intl.DateTimeFormat('ar-EG',{timeZone:p.tz,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()))} ميلادي</div>
+    <p class="hint">طريقة بلدك: ${esc(HIJRI_METHODS[cc]||'الجهة الرسمية في بلدك — رؤية الهلال')}.
+    ${cc==='SA'?'هذا هو التقويم الرسمي المعتمد في السعودية.':'بداية الشهر في بلدك تثبت بإعلان الجهة الرسمية بعد رؤية الهلال، فقد تختلف يومًا عن حساب أم القرى المعروض. إذا أعلنت وزارتك يومًا مختلفًا قدّم أو أخّر التاريخ من الأسفل وسيُحفظ لبلدك.'}</p>
+    <div class="hijri-adj">
+      <span>تعديل بلدك: <b>${adj===0?'بدون تعديل':(adj>0?'تقديم '+adj+' يوم':'تأخير '+(-adj)+' يوم')}</b></span>
+      <button class="chip" id="hAdjMinus" ${adj<=-2?'disabled':''}>− يوم</button>
+      <button class="chip" id="hAdjPlus" ${adj>=2?'disabled':''}>+ يوم</button>
+      ${adj!==0?'<button class="chip" id="hAdjReset">تصفير</button>':''}
+    </div>
+    <div class="prayer-opts"><label>البلد
+      <select id="hCountry">${Object.keys(PRAYER_METHODS).map(k=>`<option value="${k}" ${k===cc?'selected':''}>${PRAYER_METHODS[k].name}</option>`).join('')}</select></label></div>
+    <button class="bigbtn small" id="hGps">📡 حدّد موقعي بـ GPS</button>
+  </div>
+  <div class="hijri-nav">
+    <button class="chip" id="hPrev">▶ الشهر السابق</button>
+    <b>${HIJRI_MONTHS[hijriView.m-1]} ${hijriView.y} هـ</b>
+    <button class="chip" id="hNext">الشهر التالي ◀</button>
+  </div>
+  <div class="hijri-grid hijri-dow">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map(d=>`<div>${d}</div>`).join('')}</div>
+  <div class="hijri-grid">
+    ${Array.from({length:lead},()=>'<div class="hcell empty"></div>').join('')}
+    ${cells.map(c=>{const isToday=c.g.getTime()===todayG.getTime();const occ=HIJRI_OCCASIONS[c.h.month+'-'+c.h.day];
+      return `<div class="hcell ${isToday?'today':''} ${occ?'occ':''}"><b>${c.h.day}</b><span>${c.g.getUTCDate()}/${c.g.getUTCMonth()+1}</span>${occ?'<i>★</i>':''}</div>`;}).join('')}
+  </div>
+  ${occList.length?`<div class="hijri-occ">${occList.map(c=>`<div>★ ${c.h.day} ${HIJRI_MONTHS[c.h.month-1]} — ${HIJRI_OCCASIONS[c.h.month+'-'+c.h.day]}</div>`).join('')}</div>`:''}
+  <p class="hint">الرقم الصغير هو التاريخ الميلادي. اليوم الهجري شرعًا يبدأ من غروب الشمس، والتقويم المدني يبدأ من منتصف الليل بتوقيت موقعك.</p>
+  <button class="qiyam-home prayer-home" id="hPrayer"><span class="qiyam-home-t">🕌 مواقيت الصلاة والقبلة والأذان</span></button>`;
+  $('#hBack').onclick=()=>{renderHome();window.scrollTo(0,0);};
+  $('#hPrayer').onclick=renderPrayer;
+  $('#hPrev').onclick=()=>{let m=hijriView.m-1,y=hijriView.y;if(m<1){m=12;y--;}renderHijri({y:y,m:m,cc:cc});};
+  $('#hNext').onclick=()=>{let m=hijriView.m+1,y=hijriView.y;if(m>12){m=1;y++;}renderHijri({y:y,m:m,cc:cc});};
+  $('#hAdjPlus').onclick=()=>{setHijriAdj(cc,Math.min(2,adj+1));hijriView=null;renderHijri();};
+  $('#hAdjMinus').onclick=()=>{setHijriAdj(cc,Math.max(-2,adj-1));hijriView=null;renderHijri();};
+  const hr=$('#hAdjReset');if(hr)hr.onclick=()=>{setHijriAdj(cc,0);hijriView=null;renderHijri();};
+  $('#hCountry').onchange=e=>{const ncc=e.target.value;const m=PRAYER_METHODS[ncc];
+    savePrayer({lat:m.lat,lon:m.lon,cc:ncc,tz:m.tz,label:m.city+'، '+m.name,asr:p.asr||1,gps:false});hijriView=null;renderHijri();};
+  $('#hGps').onclick=()=>gpsLocate(()=>{hijriView=null;renderHijri();});
+  window.scrollTo(0,0);
+}
+function gpsLocate(done){
+  if(!navigator.geolocation){toast('الموقع غير متاح على هذا الجهاز');return;}
+  toast('جارٍ تحديد الموقع…',4000);
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    const cc=countryFromCoords(lat,lon);const m=PRAYER_METHODS[cc];const old=prayerState();
+    savePrayer({lat:lat,lon:lon,cc:cc,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||m.tz,
+      label:'موقعك الحالي — '+m.name+' ('+lat.toFixed(3)+'، '+lon.toFixed(3)+')',asr:old.asr||1,gps:true});
+    toast('تم تحديد الموقع: '+m.name);done();
+  },()=>toast('تعذّر تحديد الموقع — فعّل إذن الموقع أو اختر البلد يدويًا',3500),
+  {enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+}
+/* ---------------- الأذان ---------------- */
+const MUEZZINS=[
+  {id:'makkah',name:'مكة — الحرم المكي (علي بن أحمد ملا)',url:'https://prayertime.live/audio/adhan/093-ali-ibn-ahmad-mala-1.mp3'},
+  {id:'madinah',name:'المدينة — المسجد النبوي',url:'https://prayertime.live/audio/adhan/031-adhan-al-haram-al-madani-1.mp3'},
+  {id:'refaat-cairo',name:'القاهرة — محمد رفعت',url:'https://archive.org/download/Encyclopedia-of-Sheikh.Mohammed-Rifat/00-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86/00-1-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86%20%D8%A7%D9%84%D8%A7%D9%88%D9%84%20%D8%A7%D9%84%D9%85%D8%B4%D9%87%D9%88%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%A7%D8%B5%D9%84%D9%8A%D8%A9.mp3'},
+  {id:'ozcan',name:'الأسلوب التركي — حافظ مصطفى أوزجان',url:'https://cdn.aladhan.com/audio/adhans/a2.mp3'},
+  {id:'afasy',name:'مشاري راشد العفاسي',url:'https://cdn.aladhan.com/audio/adhans/a9.mp3'},
+  {id:'nafees',name:'أحمد النفيس',url:'https://cdn.aladhan.com/audio/adhans/a1.mp3'},
+  {id:'afasy-dubai',name:'العفاسي — تلفزيون دبي',url:'https://cdn.aladhan.com/audio/adhans/a4.mp3'},
+  {id:'afasy2',name:'العفاسي — تسجيل آخر',url:'https://cdn.aladhan.com/audio/adhans/a7.mp3'},
+  {id:'zahrani',name:'منصور الزهراني',url:'https://cdn.aladhan.com/audio/adhans/a11-mansour-al-zahrani.mp3'}
+];
+function adhanState(){
+  try{const a=JSON.parse(localStorage.getItem('qk.adhan')||'null');if(a)return a;}catch(e){}
+  return {on:false,muezzin:'afasy',prayers:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},notify:false};
+}
+function saveAdhan(a){try{localStorage.setItem('qk.adhan',JSON.stringify(a));}catch(e){}}
+const adhanAudio=new Audio();adhanAudio.preload='auto';
+function playAdhan(prayerName){
+  const a=adhanState();const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
+  stopAll();stopAdhkarAudio();
+  adhanAudio.src=m.url;adhanAudio.currentTime=0;
+  adhanAudio.play().then(()=>toast('🕌 حان وقت صلاة '+prayerName+' — الأذان بصوت '+m.name,6000))
+    .catch(()=>toast('🕌 حان وقت صلاة '+prayerName+' — اضغط تشغيل الأذان في صفحة المواقيت',6000));
+  if(a.notify&&'Notification' in window&&Notification.permission==='granted'){
+    const title='حان وقت صلاة '+prayerName;
+    const opts={body:'الأذان بصوت '+m.name+' — تعليم القرآن',icon:'icons/icon-192.png',tag:'qk-adhan',dir:'rtl',lang:'ar'};
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready)
+      navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});
+    else try{new Notification(title,opts);}catch(e){}
+  }
+}
+let adhanTimer=null;
+function adhanTick(){
+  const a=adhanState();if(!a.on)return;
+  const p=prayerState();const method=PRAYER_METHODS[p.cc]||PRAYER_METHODS.MWL;
+  const t=calcPrayerTimes(new Date(),p.lat,p.lon,p.tz,method,p.asr||1);
+  const names=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+  const nowH=locNowHours(p.tz);
+  const todayKey=locDate(p.tz).toISOString().slice(0,10);
+  for(const n of names){
+    if(!a.prayers[n[0]]||t[n[0]]==null)continue;
+    const diffSec=(nowH-t[n[0]])*3600;
+    if(diffSec>=0&&diffSec<100){
+      const key=todayKey+'-'+n[0];
+      if(localStorage.getItem('qk.adhanLast')!==key){
+        try{localStorage.setItem('qk.adhanLast',key);}catch(e){}
+        playAdhan(n[1]);
+      }
+    }
+  }
+}
+function initAdhanScheduler(){
+  if(adhanTimer)clearInterval(adhanTimer);
+  adhanTick();adhanTimer=setInterval(adhanTick,20000);
+}
+setTimeout(initAdhanScheduler,0);
+let prayerTimer=null,compassHandler=null,adhkarAudio=new Audio(),adhkarQueue=[];
+function stopPrayerTimers(){if(prayerTimer){clearInterval(prayerTimer);prayerTimer=null;}
+  if(compassHandler){window.removeEventListener('deviceorientationabsolute',compassHandler);window.removeEventListener('deviceorientation',compassHandler);compassHandler=null;}}
+function renderPrayer(){
+  stopAll();stopPrayerTimers();
+  const p=prayerState();const method=PRAYER_METHODS[p.cc]||PRAYER_METHODS.MWL;
+  const now=new Date();const t=calcPrayerTimes(now,p.lat,p.lon,p.tz,method,p.asr||1);
+  const names=[['fajr','الفجر','🌄'],['sunrise','الشروق','🌅'],['dhuhr','الظهر','☀️'],['asr','العصر','🌤️'],['maghrib','المغرب','🌇'],['isha','العشاء','🌙']];
+  const nowH=now.getHours()+now.getMinutes()/60+now.getSeconds()/3600;
+  let next=null;for(const n of names){if(n[0]==='sunrise')continue;if(t[n[0]]!=null&&t[n[0]]>nowH){next=n;break;}}
+  if(!next)next=names[0];
+  const hijri=hijriString(p.cc,p.tz);const ad=adhanState();
+  const qb=qiblaBearing(p.lat,p.lon);
+  app.innerHTML=`
+  <div class="topbar"><button class="iconbtn" id="pBack" aria-label="رجوع">↩</button><h2>🕌 مواقيت الصلاة والقبلة</h2><span style="width:44px"></span></div>
+  <div class="prayer-head">
+    <div class="prayer-loc">📍 ${esc(p.label)}</div>
+    <div class="prayer-hijri">${esc(hijri)}</div>
+    <div class="prayer-next">الصلاة القادمة: <b>${next[1]}</b> ${fmtTime(t[next[0]])} <span id="pCountdown"></span></div>
+    <button class="bigbtn" id="pGps">📡 حدّد موقعي بـ GPS</button>
+    <div class="prayer-opts">
+      <label>البلد وطريقة الحساب
+        <select id="pCountry">${Object.keys(PRAYER_METHODS).map(k=>`<option value="${k}" ${k===p.cc?'selected':''}>${PRAYER_METHODS[k].name} — ${PRAYER_METHODS[k].auth}</option>`).join('')}</select></label>
+      <label>العصر
+        <select id="pAsr"><option value="1" ${(p.asr||1)===1?'selected':''}>الجمهور (الشافعي والمالكي والحنبلي)</option><option value="2" ${p.asr===2?'selected':''}>الحنفي</option></select></label>
+    </div>
+    <p class="hint">طريقة الحساب: ${esc(method.auth)} (فجر ${method.fajr}°، عشاء ${method.ishaMin?method.ishaMin+' دقيقة بعد المغرب':method.isha+'°'}${method.adj?'، احتياط '+Object.values(method.adj)[0]+' دقائق للظهر والعصر والمغرب':''}). تُحسب المواقيت على جهازك من موقعك وتعمل بدون نت، وقد تختلف دقيقة عن تقويم مسجدك.</p>
+  </div>
+  <div class="prayer-list">${names.map(n=>`<div class="prayer-row ${next[0]===n[0]?'next':''}"><span>${n[2]} ${n[1]}</span><b>${fmtTime(t[n[0]])}</b></div>`).join('')}</div>
+  <div class="qibla-box">
+    <h3>🧭 اتجاه القبلة</h3>
+    <div class="compass"><div class="compass-dial" id="cDial">
+      <span class="c-n">شمال</span><span class="c-e">شرق</span><span class="c-s">جنوب</span><span class="c-w">غرب</span>
+      <div class="qibla-needle" id="qNeedle" style="transform:rotate(${qb}deg)"><span>🕋</span></div>
+      <div class="compass-center"></div>
+    </div></div>
+    <p>القبلة على بُعد <b>${Math.round(qb)}°</b> من الشمال · المسافة إلى مكة ≈ <b>${distToKaaba(p.lat,p.lon).toLocaleString('ar-EG')} كم</b></p>
+    <button class="bigbtn small" id="cEnable">تفعيل البوصلة</button>
+    <p class="hint" id="cHint">بدون بوصلة: السهم يشير للقبلة إذا وجّهت أعلى الهاتف نحو الشمال. فعّل البوصلة وحرّك الهاتف حتى تشير الكعبة للأعلى.</p>
+  </div>
+  <div class="adhan-box">
+    <h3>🔊 الأذان عند دخول الوقت</h3>
+    <label class="adhan-row"><input type="checkbox" id="adOn" ${ad.on?'checked':''}> تشغيل الأذان تلقائيًا عند وقت الصلاة</label>
+    <label class="adhan-row">المؤذن
+      <select id="adMuezzin">${MUEZZINS.map(m=>`<option value="${m.id}" ${m.id===ad.muezzin?'selected':''}>${m.name}</option>`).join('')}</select></label>
+    <div class="adhan-prayers">${[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']].map(n=>`<label><input type="checkbox" data-adp="${n[0]}" ${ad.prayers[n[0]]?'checked':''}> ${n[1]}</label>`).join('')}</div>
+    <div class="adhan-btns">
+      <button class="bigbtn small" id="adPreview">▶ استمع للمؤذن</button>
+      <button class="bigbtn small" id="adStop">⏹ إيقاف</button>
+      <button class="bigbtn small" id="adNotify">🔔 تفعيل التنبيهات</button>
+    </div>
+    <p class="hint" id="adNote">بصراحة: الأذان يعمل ما دام التطبيق مفتوحًا أو في الخلفية على هاتفك. إذا أُغلق التطبيق تمامًا فالمتصفح لا يسمح لأي موقع بتشغيل صوت في وقت محدد، فلا نعدك بأذان والتطبيق مغلق — لذلك فعّل التنبيهات أيضًا، واترك التطبيق مفتوحًا في الخلفية وقت الصلاة. الأذان يُنزَّل مرة واحدة ثم يعمل بدون نت.</p>
+  </div>
+  <button class="qiyam-home hijri-home" id="pHijri"><span class="qiyam-home-t">🌙 التقويم الهجري حسب موقعك</span>
+    <span class="qiyam-home-s">${esc(hijri)} — ${esc(HIJRI_METHODS[p.cc]||'رؤية الهلال في بلدك')}</span></button>
+  <button class="qiyam-home" id="pAdhkar"><span class="qiyam-home-t">🤲 أذكار الصباح والمساء</span>
+    <span class="qiyam-home-s">مكتوبة وصوتية مع عدّاد للتكرار</span></button>`;
+  $('#pBack').onclick=()=>{stopPrayerTimers();renderHome();window.scrollTo(0,0);};
+  $('#pAdhkar').onclick=()=>renderAdhkar();
+  $('#pHijri').onclick=()=>renderHijri();
+  $('#pGps').onclick=()=>gpsLocate(renderPrayer);
+  $('#adOn').onchange=e=>{const a=adhanState();a.on=e.target.checked;saveAdhan(a);
+    if(a.on){/* فتح الصوت بإيماءة المستخدم حتى يسمح المتصفح بالتشغيل لاحقًا */
+      const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
+      adhanAudio.src=m.url;adhanAudio.play().then(()=>{adhanAudio.pause();adhanAudio.currentTime=0;}).catch(()=>{});
+      toast('الأذان مفعّل — اترك التطبيق مفتوحًا أو في الخلفية',3500);initAdhanScheduler();}
+    else toast('أُوقف الأذان التلقائي');};
+  $('#adMuezzin').onchange=e=>{const a=adhanState();a.muezzin=e.target.value;saveAdhan(a);};
+  app.querySelectorAll('[data-adp]').forEach(cb=>cb.onchange=()=>{const a=adhanState();a.prayers[cb.dataset.adp]=cb.checked;saveAdhan(a);});
+  $('#adPreview').onclick=()=>{const a=adhanState();const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
+    stopAll();stopAdhkarAudio();adhanAudio.src=m.url;adhanAudio.currentTime=0;
+    adhanAudio.play().then(()=>toast('الأذان بصوت '+m.name)).catch(()=>toast('تعذّر تشغيل الصوت — تحقق من الاتصال أول مرة'));};
+  $('#adStop').onclick=()=>{adhanAudio.pause();adhanAudio.currentTime=0;};
+  $('#adNotify').onclick=async()=>{
+    if(!('Notification' in window)){toast('هذا المتصفح لا يدعم التنبيهات',3500);return;}
+    const perm=await Notification.requestPermission();
+    const a=adhanState();a.notify=(perm==='granted');saveAdhan(a);
+    toast(perm==='granted'?'التنبيهات مفعّلة — تصل ما دام التطبيق يعمل في الخلفية':'لم يُسمح بالتنبيهات',4000);};
+  if(ad.notify&&'Notification' in window&&Notification.permission==='granted')
+    $('#adNote').textContent='التنبيهات مفعّلة ✓. بصراحة: الأذان والتنبيه يعملان ما دام التطبيق مفتوحًا أو في الخلفية؛ إذا أُغلق تمامًا فالمتصفح لا يسمح لأي موقع بتشغيل صوت أو تنبيه في وقت محدد. الأذان يُنزَّل مرة واحدة ثم يعمل بدون نت.';
+  $('#pCountry').onchange=e=>{const cc=e.target.value;const m=PRAYER_METHODS[cc];
+    savePrayer({lat:m.lat,lon:m.lon,cc:cc,tz:m.tz,label:m.city+'، '+m.name,asr:p.asr||1,gps:false});renderPrayer();};
+  $('#pAsr').onchange=e=>{p.asr=parseInt(e.target.value,10);savePrayer(p);renderPrayer();};
+  function tick(){const el=$('#pCountdown');if(!el){stopPrayerTimers();return;}
+    const n2=new Date();let target=t[next[0]];let cur=n2.getHours()+n2.getMinutes()/60+n2.getSeconds()/3600;
+    let diff=target-cur;if(diff<0)diff+=24;
+    const hh=Math.floor(diff),mm=Math.floor((diff-hh)*60),ss=Math.floor(((diff-hh)*60-mm)*60);
+    el.textContent='— بعد '+(hh?hh+' ساعة و':'')+mm+' دقيقة'+(hh?'':' و'+ss+' ثانية');}
+  tick();prayerTimer=setInterval(tick,1000);
+  $('#cEnable').onclick=async()=>{
+    try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
+      const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){toast('لم يُسمح بالبوصلة');return;}}}catch(e){}
+    let got=false;
+    compassHandler=e=>{
+      let heading=null;
+      if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;
+      else if(e.alpha!=null)heading=(360-e.alpha)%360;
+      if(heading==null)return;got=true;
+      const dial=$('#cDial');if(!dial)return;
+      dial.style.transform='rotate('+(-heading)+'deg)';
+      const hint=$('#cHint');if(hint)hint.textContent='البوصلة تعمل — أدر الهاتف حتى تصبح الكعبة 🕋 في الأعلى تمامًا، فذلك اتجاه القبلة.';
+    };
+    window.addEventListener('deviceorientationabsolute',compassHandler);
+    window.addEventListener('deviceorientation',compassHandler);
+    setTimeout(()=>{if(!got)toast('لا توجد بوصلة في هذا الجهاز — استخدم الدرجة من الشمال',3500);},2500);
+  };
+  window.scrollTo(0,0);
+}
+/* ---------------- الأذكار ---------------- */
+let adhkarData=null,adhkarType=null;
+async function renderAdhkar(type){
+  stopAll();stopPrayerTimers();
+  const hour=new Date().getHours();
+  adhkarType=type||(hour>=4&&hour<16?'m':'e');
+  if(!adhkarData){try{const r=await fetch('data/adhkar.json',{cache:'force-cache'});adhkarData=(await r.json()).adhkar;}
+    catch(e){toast('تعذّر تحميل الأذكار');return;}}
+  const today=new Date().toISOString().slice(0,10);
+  let prog={};try{prog=JSON.parse(localStorage.getItem('qk.adhkar')||'{}');}catch(e){}
+  if(prog.date!==today)prog={date:today,m:{},e:{}};
+  const list=adhkarData.filter(a=>!a.only||a.only===adhkarType);
+  const doneN=list.filter(a=>(prog[adhkarType][a.id]||0)>=a.count).length;
+  app.innerHTML=`
+  <div class="topbar"><button class="iconbtn" id="aBack" aria-label="رجوع">↩</button><h2>🤲 أذكار ${adhkarType==='m'?'الصباح':'المساء'}</h2><span style="width:44px"></span></div>
+  <div class="tabs">
+    <button class="tab ${adhkarType==='m'?'on':''}" id="aM"><span class="ti">🌅</span><span>الصباح</span></button>
+    <button class="tab ${adhkarType==='e'?'on':''}" id="aE"><span class="ti">🌙</span><span>المساء</span></button>
+  </div>
+  <div class="adhkar-tools">
+    <button class="bigbtn" id="aPlayAll">▶ استمع للأذكار كلها</button>
+    <button class="bigbtn small" id="aStop">⏹ إيقاف</button>
+    <span class="adhkar-prog">أتممت ${doneN} من ${list.length}</span>
+  </div>
+  <p class="hint">من حصن المسلم. اضغط عدّاد كل ذكر بعد قراءته، أو استمع إليه بالصوت. الآيات بصوت العفاسي.</p>
+  ${list.map((a,i)=>{const c=prog[adhkarType][a.id]||0;const txt=a.text||a[adhkarType];
+    return `<div class="dhikr ${c>=a.count?'done':''}" id="dh-${a.id}">
+    ${a.title?`<div class="dhikr-title">${esc(a.title)}</div>`:''}
+    <p class="dhikr-text">${esc(txt)}</p>
+    <div class="dhikr-row">
+      <button class="dhikr-play" data-play="${i}" aria-label="استمع">🔊 استمع</button>
+      <button class="dhikr-count" data-count="${i}">${c>=a.count?'تم ✓':c+' / '+a.count}</button>
+    </div></div>`;}).join('')}`;
+  $('#aBack').onclick=()=>{stopAdhkarAudio();renderHome();window.scrollTo(0,0);};
+  $('#aM').onclick=()=>{stopAdhkarAudio();renderAdhkar('m');};
+  $('#aE').onclick=()=>{stopAdhkarAudio();renderAdhkar('e');};
+  $('#aStop').onclick=stopAdhkarAudio;
+  $('#aPlayAll').onclick=()=>playAdhkarList(list,0);
+  app.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playDhikr(list[+b.dataset.play],true));
+  app.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{
+    const a=list[+b.dataset.count];let c=(prog[adhkarType][a.id]||0)+1;
+    if(c>a.count)c=0;prog[adhkarType][a.id]=c;
+    try{localStorage.setItem('qk.adhkar',JSON.stringify(prog));}catch(e){}
+    b.textContent=c>=a.count?'تم ✓':c+' / '+a.count;
+    const card=$('#dh-'+a.id);if(card)card.classList.toggle('done',c>=a.count);
+    if(navigator.vibrate)navigator.vibrate(c>=a.count?[60,40,60]:25);
+  });
+  window.scrollTo(0,0);
+}
+function dhikrAudioUrls(a){
+  if(a.quran)return a.quran.map(g=>'https://cdn.islamic.network/quran/audio/128/ar.alafasy/'+g+'.mp3');
+  return ['data/adhkar/'+(a.text?a.id:a.id+'_'+adhkarType)+'.mp3'];
+}
+function playUrls(urls,repeats,done){
+  adhkarQueue=[];
+  for(let r=0;r<repeats;r++)adhkarQueue.push.apply(adhkarQueue,urls);
+  const next=()=>{const u=adhkarQueue.shift();
+    if(!u){if(done)done();return;}
+    adhkarAudio.src=u;adhkarAudio.onended=next;
+    adhkarAudio.onerror=()=>{toast('تعذّر تشغيل الصوت');next();};
+    adhkarAudio.play().catch(()=>toast('اضغط استمع مرة أخرى'));};
+  next();
+}
+function playDhikr(a,single){
+  stopAll();
+  app.querySelectorAll('.dhikr').forEach(x=>x.classList.remove('playing'));
+  const card=$('#dh-'+a.id);if(card){card.classList.add('playing');card.scrollIntoView({behavior:'smooth',block:'center'});}
+  const reps=single?Math.min(a.count,3):Math.min(a.count,3);
+  playUrls(dhikrAudioUrls(a),reps,()=>{if(card)card.classList.remove('playing');});
+}
+function playAdhkarList(list,i){
+  if(i>=list.length){toast('تقبل الله — أتممت الأذكار 🤲',3000);return;}
+  const a=list[i];
+  app.querySelectorAll('.dhikr').forEach(x=>x.classList.remove('playing'));
+  const card=$('#dh-'+a.id);if(card){card.classList.add('playing');card.scrollIntoView({behavior:'smooth',block:'center'});}
+  playUrls(dhikrAudioUrls(a),Math.min(a.count,3),()=>playAdhkarList(list,i+1));
+}
+function stopAdhkarAudio(){adhkarQueue=[];try{adhkarAudio.pause();adhkarAudio.removeAttribute('src');}catch(e){}
+  app.querySelectorAll('.dhikr.playing').forEach(x=>x.classList.remove('playing'));}
+
+/* ================= بطاقة اليوم — رسائل صباح ومساء وجمعة ومناسبات ================= */
+const CARD_MSGS={
+morning:[
+'صباح الخير 🌅\nاللهم اجعل هذا اليوم يوم خير وبركة، وافتح لنا فيه أبواب رزقك ورحمتك، واحفظنا ومن نحب من كل سوء.',
+'أسعد الله صباحك بكل خير ☀️\nاللهم إني أسألك خير هذا اليوم: فتحه ونصره ونوره وبركته وهداه.',
+'صباح النور والرضا 🌸\nمن قال حين يصبح: رضيت بالله ربًا وبالإسلام دينًا وبمحمد ﷺ نبيًا، كان حقًا على الله أن يرضيه يوم القيامة.',
+'صباحك طمأنينة 🤲\nاللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور.',
+'صباح الخير يا أغلى الناس 🌿\nاللهم ارزقنا في هذا اليوم علمًا نافعًا ورزقًا طيبًا وعملًا متقبلًا.',
+'صباح الورد 🌹\nأصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له.',
+'صباح مبارك ✨\nاللهم عافنا في أبداننا وأسماعنا وأبصارنا، لا إله إلا أنت.',
+'صباح السعادة 🌞\nحسبي الله لا إله إلا هو، عليه توكلت وهو رب العرش العظيم.',
+'صباحك بركة 🌻\nبسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.',
+'صباح الخير والتوفيق 🕊️\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة، في ديني ودنياي وأهلي ومالي.',
+'صباح النور 🌅\nيا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين.',
+'أسعد الله يومك 🌺\nاللهم ما أصبح بي من نعمة أو بأحد من خلقك فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.',
+'صباح الرضا واليقين 🌿\nلا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.',
+'صباح الخير ☀️\nاللهم اجعل أول يومنا صلاحًا، وأوسطه فلاحًا، وآخره نجاحًا.',
+'صباحك عافية وستر 🌸\nاللهم استر عوراتنا وآمن روعاتنا، واحفظنا من بين أيدينا ومن خلفنا.',
+'صباح البركة والرزق 🤲\nاللهم اكفنا بحلالك عن حرامك، وأغننا بفضلك عمن سواك.',
+'صباح النور على قلبك ✨\nسبحان الله وبحمده عدد خلقه ورضا نفسه وزنة عرشه ومداد كلماته.',
+'صباح الخير يا وجه الخير 🌞\nاللهم اجعل لنا في هذا اليوم دعوة لا ترد، ورزقًا لا يعد، وبابًا إلى الجنة لا يسد.',
+'صباح الطمأنينة 🌻\nأستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوب إليه.',
+'صباحك جميل كقلبك 🌹\nاللهم صل وسلم على نبينا محمد، واجعل يومنا هذا يوم خير وبركة وسعادة.'],
+evening:[
+'مساء الخير 🌙\nاللهم اجعل هذه الليلة ليلة خير وبركة، واحفظنا ومن نحب بحفظك الذي لا يرام.',
+'أسعد الله مساءك ✨\nأمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له.',
+'مساء النور والرضا 🌸\nاللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير.',
+'مساء الطمأنينة 🤲\nأعوذ بكلمات الله التامات من شر ما خلق.',
+'مساء الخير يا أغلى الناس 🌿\nاللهم ما أمسى بي من نعمة أو بأحد من خلقك فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.',
+'مساء البركة 🌙\nبسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.',
+'مساء السعادة ✨\nحسبي الله لا إله إلا هو، عليه توكلت وهو رب العرش العظيم.',
+'مساء النور 🌺\nاللهم إني أمسيت أشهدك وأشهد حملة عرشك وملائكتك وجميع خلقك أنك أنت الله لا إله إلا أنت.',
+'مساء الرضا 🌻\nرضيت بالله ربًا وبالإسلام دينًا وبمحمد ﷺ نبيًا.',
+'مساء الخير والتوفيق 🕊️\nيا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين.',
+'مساء العافية والستر 🌙\nاللهم عافنا في أبداننا وأسماعنا وأبصارنا، لا إله إلا أنت.',
+'أسعد الله ليلتك 🌸\nاللهم اجعل آخر كلامنا من الدنيا لا إله إلا الله، واختم لنا بالحسنى.',
+'مساء النور على قلبك ✨\nسبحان الله وبحمده، سبحان الله العظيم.',
+'مساء الخير 🌿\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة.',
+'مساء الطمأنينة والسكينة 🌙\nألا بذكر الله تطمئن القلوب.',
+'مساء البركة والرزق 🤲\nاللهم ارزقنا من حيث لا نحتسب، وبارك لنا فيما رزقتنا.',
+'مساء الورد 🌹\nاللهم صل وسلم على نبينا محمد، واجعل ليلتنا هذه ليلة خير وسلام.',
+'مساء الخير يا وجه الخير 🌺\nاللهم احفظ أهلنا وأحبابنا، واشف مرضانا، وارحم موتانا.',
+'مساء اليقين 🌻\nلا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.',
+'تصبح على خير 🌙\nباسمك اللهم أموت وأحيا، اللهم قني عذابك يوم تبعث عبادك.'],
+friday:[
+'جمعة مباركة 🕌\nاللهم اجعل يومنا هذا يوم خير وبركة، وتقبل منا صالح الأعمال، واغفر لنا ولوالدينا.',
+'جمعة طيبة مباركة 🌿\nأكثروا من الصلاة على النبي ﷺ في يوم الجمعة، فإن صلاتكم معروضة عليه.',
+'جمعة مباركة 🤲\nاللهم في يوم الجمعة اجعل لنا دعوة لا ترد، ورزقًا لا يعد، وبابًا إلى الجنة لا يسد.',
+'طابت جمعتكم بذكر الله ✨\nمن قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين.',
+'جمعة مباركة 🌸\nاللهم صل على محمد وعلى آل محمد، كما صليت على إبراهيم وعلى آل إبراهيم، إنك حميد مجيد.',
+'جمعة خير وبركة 🕊️\nاللهم اغفر لحينا وميتنا، وشاهدنا وغائبنا، وصغيرنا وكبيرنا، وذكرنا وأنثانا.',
+'جمعة مباركة 🌞\nفي يوم الجمعة ساعة لا يوافقها عبد مسلم يسأل الله خيرًا إلا أعطاه إياه، فالتمسوها آخر ساعة بعد العصر.',
+'جمعة طيبة 🌺\nاللهم اجعل جمعتنا هذه جمعة خير وفتح ونصر وبركة على المسلمين أجمعين.',
+'جمعة مباركة 🤍\nاللهم ارزقنا شفاعة نبيك محمد ﷺ، واسقنا من حوضه شربة لا نظمأ بعدها أبدًا.',
+'جمعة مباركة 🌿\nاللهم اجعل القرآن العظيم ربيع قلوبنا، ونور صدورنا، وجلاء أحزاننا، وذهاب همومنا.',
+'طابت جمعتكم 🌻\nاللهم إنا نسألك في يوم الجمعة عفوًا يكفينا، وعافية تغنينا، ومقامًا في الفردوس يعلينا.',
+'جمعة مباركة 🕌\nاللهم احفظ أهلنا وأحبابنا، وبارك لنا في أعمارنا وأعمالنا، وتقبل منا ومنكم صالح الأعمال.']};
+function occasionMsg(date){
+  const p=prayerState();const h=hijriToday(p.cc,p.tz);if(!h.month)return null;
+  const d=h.day,m=h.month;
+  if(m===9&&d===1)return 'رمضان مبارك 🌙\nكل عام وأنتم بخير، أعاننا الله وإياكم على صيامه وقيامه، وتقبل منا ومنكم صالح الأعمال.';
+  if(m===9&&d>=21)return 'العشر الأواخر من رمضان 🌙\nاللهم إنك عفو تحب العفو فاعف عنا. تحروا ليلة القدر في الوتر من العشر الأواخر.';
+  if(m===9)return 'رمضان كريم 🌙\nاللهم اجعل صيامنا فيه صيام الصائمين، وقيامنا فيه قيام القائمين، وتقبل منا يا أرحم الراحمين.';
+  if(m===10&&d===1)return 'عيد فطر مبارك 🎉\nتقبل الله منا ومنكم صالح الأعمال، وكل عام وأنتم بخير وصحة وسعادة.';
+  if(m===12&&d===9)return 'يوم عرفة 🤲\nخير الدعاء دعاء يوم عرفة. اللهم اغفر لنا ذنوبنا، وتقبل دعاءنا، واعتق رقابنا من النار.';
+  if(m===12&&d===10)return 'عيد أضحى مبارك 🐑\nتقبل الله منا ومنكم، وكل عام وأنتم بخير. اللهم اجعله عيد خير وبركة على المسلمين.';
+  if(m===12&&d<=10)return 'العشر الأوائل من ذي الحجة 🌿\nما من أيام العمل الصالح فيها أحب إلى الله من هذه الأيام، فأكثروا فيها من التهليل والتكبير والتحميد.';
+  if(m===1&&d===1)return 'عام هجري جديد 🌙\nكل عام وأنتم بخير، اللهم اجعله عام خير وبركة وأمن وإيمان على المسلمين أجمعين.';
+  if(m===1&&d===10)return 'يوم عاشوراء 🌿\nصيام يوم عاشوراء يكفر السنة التي قبله. تقبل الله منا ومنكم.';
+  if(m===7&&d===27)return 'ليلة الإسراء والمعراج ✨\nسبحان الذي أسرى بعبده ليلًا من المسجد الحرام إلى المسجد الأقصى. كل عام وأنتم بخير.';
+  if(m===8&&d===15)return 'ليلة النصف من شعبان 🌙\nاللهم اغفر لنا وارحمنا، وبلغنا رمضان ونحن في أحسن حال.';
+  if(m===3&&d===12)return 'المولد النبوي الشريف 🌸\nاللهم صل وسلم على نبينا محمد، واجعلنا من أتباع سنته والمقتدين بهديه.';
+  return null;
+}
+function dailyCard(type){
+  const now=new Date();
+  const occ=occasionMsg(now);
+  let t=type;
+  if(!t){if(occ)t='occasion';else if(now.getDay()===5)t='friday';else t=(now.getHours()>=4&&now.getHours()<16)?'morning':'evening';}
+  let text;
+  if(t==='occasion')text=occ||CARD_MSGS.morning[0];
+  else{const pool=CARD_MSGS[t];
+    const seed=now.getFullYear()*10000+(now.getMonth()+1)*100+now.getDate();
+    text=pool[seed%pool.length];}
+  return {type:t,text:text};
+}
+const CARD_TITLES={morning:'🌅 بطاقة الصباح',evening:'🌙 بطاقة المساء',friday:'🕌 بطاقة الجمعة',occasion:'✨ بطاقة المناسبة'};
+function renderCard(type){
+  stopAll();stopPrayerTimers();stopAdhkarAudio();
+  const card=dailyCard(type);
+  const _p=prayerState();const hijri=hijriString(_p.cc,_p.tz);
+  app.innerHTML=`
+  <div class="topbar"><button class="iconbtn" id="cardBack" aria-label="رجوع">↩</button><h2>💌 بطاقة اليوم</h2><span style="width:44px"></span></div>
+  <div class="tabs">
+    ${['morning','evening','friday','occasion'].map(k=>`<button class="tab ${card.type===k?'on':''}" data-card="${k}"><span>${CARD_TITLES[k].split(' ')[1]}</span></button>`).join('')}
+  </div>
+  <div class="msg-card" id="msgCard">
+    <div class="msg-card-title">${CARD_TITLES[card.type]}</div>
+    <div class="msg-card-text">${esc(card.text).replace(/\n/g,'<br>')}</div>
+    <div class="msg-card-foot">🤲 راسل من تحب — ${esc(hijri)}<br>تعليم القرآن</div>
+  </div>
+  <p class="hint">بطاقة جديدة كل يوم تلقائيًا. شاركها صورةً أو نصًا مع من تحب.</p>
+  <div class="card-actions">
+    <button class="bigbtn" id="cardShare">📤 شارك البطاقة</button>
+    <button class="bigbtn wa" id="cardWa">💬 واتساب</button>
+    <button class="bigbtn small" id="cardCopy">نسخ النص</button>
+    <button class="bigbtn small" id="cardDl">تنزيل صورة</button>
+  </div>`;
+  $('#cardBack').onclick=()=>{renderHome();window.scrollTo(0,0);};
+  app.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>renderCard(b.dataset.card));
+  const shareText=card.text+'\n\n🤲 من تطبيق تعليم القرآن\nhttps://ayman-mamdoh.github.io/quran-kids/';
+  $('#cardWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank');
+  $('#cardCopy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText);toast('تم نسخ النص ✓');}catch(e){toast('تعذّر النسخ');}};
+  $('#cardDl').onclick=async()=>{const blob=await drawCardImage(card,hijri);downloadBlob(blob,'بطاقة-اليوم.png');};
+  $('#cardShare').onclick=async()=>{
+    try{const blob=await drawCardImage(card,hijri);
+      const file=new File([blob],'بطاقة-اليوم.png',{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:shareText});return;}
+    }catch(e){if(e&&e.name==='AbortError')return;}
+    if(navigator.share){try{await navigator.share({text:shareText});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank');
+  };
+  window.scrollTo(0,0);
+}
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function drawCardImage(card,hijri){
+  return new Promise(resolve=>{
+    const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;
+    const x=c.getContext('2d');
+    const grads={morning:['#fff8e1','#ffe082'],evening:['#1a237e','#4a148c'],friday:['#e8f5e9','#a5d6a7'],occasion:['#fff3e0','#ffcc80']};
+    const g=x.createLinearGradient(0,0,0,H);const cols=grads[card.type]||grads.morning;
+    g.addColorStop(0,cols[0]);g.addColorStop(1,cols[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+    x.globalAlpha=.18;x.fillStyle='#ffffff';
+    [[120,140,90],[960,220,120],[180,1180,110],[920,1150,80],[540,90,60]].forEach(o=>{x.beginPath();x.arc(o[0],o[1],o[2],0,7);x.fill();});
+    x.globalAlpha=1;
+    x.strokeStyle=card.type==='evening'?'#ffd54f':'#2e7d32';x.lineWidth=10;
+    x.strokeRect(36,36,W-72,H-72);
+    const dark=card.type==='evening';
+    x.textAlign='center';x.direction='rtl';
+    x.fillStyle=dark?'#ffd54f':'#1b5e20';
+    x.font='800 64px Baloo, Tahoma, sans-serif';
+    x.fillText(CARD_TITLES[card.type].replace(/^\S+\s/,''),W/2,170);
+    x.fillStyle=dark?'#ffffff':'#1b3550';
+    x.font='600 52px Baloo, Tahoma, sans-serif';
+    const lines=[];
+    card.text.split('\n').forEach(para=>{
+      const words=para.split(' ');let line='';
+      words.forEach(w=>{const test=line?line+' '+w:w;
+        if(x.measureText(test).width>W-220&&line){lines.push(line);line=w;}else line=test;});
+      if(line)lines.push(line);});
+    let y=330;const lh=92;
+    lines.forEach(l=>{x.fillText(l,W/2,y);y+=lh;});
+    x.font='700 44px Baloo, Tahoma, sans-serif';
+    x.fillStyle=dark?'#ffd54f':'#2e7d32';
+    x.fillText('راسل من تحب',W/2,H-190);
+    x.font='600 38px Baloo, Tahoma, sans-serif';
+    x.fillText(hijri,W/2,H-125);
+    x.fillText('تعليم القرآن',W/2,H-65);
+    c.toBlob(b=>resolve(b),'image/png');
+  });
+}
