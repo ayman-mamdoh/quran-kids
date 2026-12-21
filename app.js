@@ -1204,6 +1204,12 @@ function openSettings() {
     ${dlAllBoxHtml()}
     <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
     </div>
+    <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">تطبيقاتنا</div>
+    <div class="tools" style="justify-content:flex-start">
+      <a class="chip" href="https://ayman-mamdoh.github.io/akhir-kalam/" target="_blank" rel="noopener" style="text-decoration:none">🌙 آخر كلام في تفسير الأحلام</a>
+      <a class="chip" href="https://ayman-mamdoh.github.io/treasure-house/" target="_blank" rel="noopener" style="text-decoration:none">🏠 بيت الكنوز — ألعاب إنجليزي</a>
+      <a class="chip" href="https://ayman-mamdoh.github.io/koki/" target="_blank" rel="noopener" style="text-decoration:none">🏫 مدرسة ظفار للبنين</a>
+    </div>
     <div class="note">
       <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
