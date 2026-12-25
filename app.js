@@ -244,6 +244,7 @@ function renderHome() {
     <button class="icon-tile adhkar-home" id="adhkarHome"><span class="it-ic">🤲</span><span class="it-t">الأذكار</span></button>
     <button class="icon-tile card-home" id="cardHome"><span class="it-ic">💌</span><span class="it-t">بطاقة اليوم</span></button>
     <button class="icon-tile hijri-home" id="hijriHome"><span class="it-ic">🌙</span><span class="it-t">التقويم الهجري</span></button>
+    <button class="icon-tile radio-home" id="radioHome"><span class="it-ic">📻</span><span class="it-t">إذاعة القرآن</span></button>
     <button class="icon-tile" data-feat="tasbih"><span class="it-ic">📿</span><span class="it-t">المسبحة</span></button>
     <button class="icon-tile" data-feat="khatma"><span class="it-ic">📖</span><span class="it-t">خطة ختمة</span></button>
     <button class="icon-tile" data-feat="search"><span class="it-ic">🔍</span><span class="it-t">بحث وعلامات</span></button>
@@ -278,6 +279,7 @@ function renderHome() {
   const hh = $('#hijriHome'); if (hh) hh.onclick = () => renderHijri();
   const ah = $('#adhkarHome'); if (ah) ah.onclick = () => renderAdhkar();
   const ch = $('#cardHome'); if (ch) ch.onclick = () => renderCard();
+  const rh = $('#radioHome'); if (rh) rh.onclick = () => renderRadio();
   app.querySelectorAll('[data-feat]').forEach(b => b.onclick = () => openFeature(b.dataset.feat));
   setTimeout(fillTodayStrip, 0);
 }
@@ -1893,6 +1895,82 @@ function playAdhkarList(list,i){
 }
 function stopAdhkarAudio(){adhkarQueue=[];try{adhkarAudio.pause();adhkarAudio.removeAttribute('src');}catch(e){}
   app.querySelectorAll('.dhikr.playing').forEach(x=>x.classList.remove('playing'));}
+
+
+/* ---------------- إذاعة القرآن الكريم — بث مباشر ----------------
+   القاهرة والسعودية وسلطنة عُمان، مع بدائل تلقائية إذا تعذّر البث الأول.
+   الصوت في عنصر مستقل يبقى يعمل أثناء التنقل داخل التطبيق وفي الخلفية
+   ما دام التطبيق مفتوحًا؛ ومن الويدجت يعمل أصلًا في الخلفية بالكامل. */
+const RADIO_STATIONS=[
+ {id:'cairo',name:'إذاعة القرآن الكريم من القاهرة',place:'القاهرة · مصر',ic:'🇪🇬',
+  urls:['https://stream.radiojar.com/8s5u5tpdtwzuv','https://radio.xecod.com/station/quran-cairo','https://awwabradio.com/cairo']},
+ {id:'saudi',name:'إذاعة القرآن الكريم من السعودية',place:'الرياض · السعودية',ic:'🇸🇦',
+  urls:['https://icecast.saudiatv.sa/Quran','https://radio.trtel.vip/','https://awwabradio.com/makkah']},
+ {id:'oman',name:'إذاعة القرآن الكريم من سلطنة عُمان',place:'مسقط · سلطنة عُمان',ic:'🇴🇲',
+  urls:['https://partwota.cdn.mgmlcdn.com/quranrdoorg/quranrdo.stream_aac/chunklist.m3u8','https://awwabradio.com/muscat']}
+];
+const radioAudio=new Audio(); radioAudio.preload='none';
+let radioStation=localStorage.getItem('qk.radio')||'cairo';
+let radioPlaying=false, radioUrlIdx=0;
+function radioStationById(id){return RADIO_STATIONS.find(x=>x.id===id)||RADIO_STATIONS[0];}
+function radioUrls(st){
+  // HLS (عُمان) يعمل أصلًا في سفاري وبعض المتصفحات؛ غيرها يبدأ بالبديل MP3
+  const hlsOk=!!radioAudio.canPlayType('application/vnd.apple.mpegurl');
+  return st.urls.filter(u=>hlsOk||!u.endsWith('.m3u8'));
+}
+function playRadio(id){
+  const st=radioStationById(id||radioStation); radioStation=st.id;
+  try{localStorage.setItem('qk.radio',st.id);}catch(e){}
+  stopAll();
+  radioUrlIdx=0; tryRadioUrl(st);
+  if('mediaSession' in navigator){
+    try{
+      navigator.mediaSession.metadata=new MediaMetadata({title:st.name,artist:'بث مباشر',album:'تعليم القرآن'});
+      navigator.mediaSession.setActionHandler('play',()=>playRadio(st.id));
+      navigator.mediaSession.setActionHandler('pause',()=>stopRadio());
+      navigator.mediaSession.setActionHandler('stop',()=>stopRadio());
+    }catch(e){}
+  }
+}
+function tryRadioUrl(st){
+  const urls=radioUrls(st);
+  if(radioUrlIdx>=urls.length){radioPlaying=false;toast('تعذّر تشغيل الإذاعة، تحقق من الاتصال');updateRadioUI();return;}
+  radioAudio.src=urls[radioUrlIdx];
+  radioAudio.onerror=()=>{radioUrlIdx++;tryRadioUrl(st);};
+  radioAudio.play().then(()=>{radioPlaying=true;updateRadioUI();})
+    .catch(()=>{radioUrlIdx++;tryRadioUrl(st);});
+}
+function stopRadio(){
+  radioPlaying=false; radioAudio.onerror=null;
+  try{radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();}catch(e){}
+  updateRadioUI();
+}
+function updateRadioUI(){
+  document.querySelectorAll('[data-radio-btn]').forEach(b=>{
+    const on=radioPlaying&&b.dataset.radioBtn===radioStation;
+    b.textContent=on?'⏸ إيقاف':'▶ استمع مباشرة';
+    b.classList.toggle('on',on);
+  });
+  const st=$('#radioStatus');
+  if(st)st.textContent=radioPlaying?('📻 يعمل الآن: '+radioStationById(radioStation).name+' — يستمر أثناء تنقّلك في التطبيق'):'اختر إذاعة واضغط استمع مباشرة';
+}
+function renderRadio(){
+  app.innerHTML=`
+  <div class="topbar"><button class="iconbtn" id="radioBack" aria-label="رجوع">↩</button><h2>📻 إذاعة القرآن الكريم</h2><span style="width:44px"></span></div>
+  <p class="hint" id="radioStatus"></p>
+  ${RADIO_STATIONS.map(st=>`
+  <div class="radio-card">
+    <div class="radio-ic">${st.ic}</div>
+    <div class="radio-meta"><div class="radio-name">${esc(st.name)}</div><div class="radio-place">${esc(st.place)} · بث مباشر</div></div>
+    <button class="bigbtn small radio-btn" data-radio-btn="${st.id}">▶ استمع مباشرة</button>
+  </div>`).join('')}
+  <p class="hint">البث من إذاعات القاهرة والسعودية وسلطنة عُمان عبر الإنترنت، ويحتاج اتصالًا. إذا تعذّر مصدر انتقل التطبيق تلقائيًا إلى بديل. من ويدجت الشاشة الرئيسية (أيقونة الراديو) تعمل الإذاعة في الخلفية حتى بعد إغلاق التطبيق، ومن إشعارها تبدّل المحطة أو توقفها.</p>`;
+  $('#radioBack').onclick=()=>renderHome();
+  app.querySelectorAll('[data-radio-btn]').forEach(b=>b.onclick=()=>{
+    if(radioPlaying&&radioStation===b.dataset.radioBtn)stopRadio();else playRadio(b.dataset.radioBtn);
+  });
+  updateRadioUI(); window.scrollTo(0,0);
+}
 
 /* ================= بطاقة اليوم — رسائل صباح ومساء وجمعة ومناسبات ================= */
 const CARD_MSGS={

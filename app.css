@@ -75,24 +75,25 @@ body::before{
 }
 .sect-title .dot{width:12px;height:12px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 4px #fff}
 
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(6,1fr);gap:8px}}
 .card{
-  position:relative;border-radius:22px;padding:12px 12px 10px;
+  position:relative;border-radius:13px;padding:5px 2px 5px;min-height:64px;justify-content:center;
   background:var(--paper);border:3px solid #fff;box-shadow:var(--shadow);
-  display:flex;flex-direction:column;align-items:center;gap:6px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
   cursor:pointer;transition:transform .12s ease;overflow:hidden;
 }
 .card:active{transform:scale(.97)}
-.card .ic{width:56px;height:56px}
-.card .nm{font-size:19px;font-weight:800;letter-spacing:.2px}
-.card .sub{font-size:12px;color:var(--ink-soft);font-weight:700}
+.card .ic{width:22px;height:22px;line-height:0}.card .ic svg{width:22px;height:22px}
+.card .nm{font-size:13px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:center;line-height:1.25;font-weight:800;letter-spacing:.2px}
+.card .sub{font-size:9.5px;line-height:1.1;color:var(--ink-soft);font-weight:700}
 .card .done{
-  position:absolute;top:8px;inset-inline-start:8px;background:var(--mint);
-  color:#08543a;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px
+  position:absolute;top:3px;inset-inline-start:3px;background:var(--mint);
+  color:#08543a;border-radius:999px;font-size:10px;font-weight:800;padding:1px 6px
 }
 .card .num{
-  position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:50%;
-  background:#f1f7fc;color:var(--ink-soft);display:grid;place-items:center;font-size:13px;font-weight:800
+  position:absolute;top:3px;inset-inline-end:3px;width:17px;height:17px;border-radius:50%;
+  background:#f1f7fc;color:var(--ink-soft);display:grid;place-items:center;font-size:9.5px;font-weight:800
 }
 .card.c1{background:linear-gradient(160deg,#fff1f0,#ffe0d6)}
 .card.c2{background:linear-gradient(160deg,#e9f8ff,#d3eeff)}
@@ -483,3 +484,13 @@ body.dark .chip.on{background:var(--sky-d);color:#06283d}
 .flip-next{animation:flipNext .38s ease;transform-origin:right center}
 .flip-prev{animation:flipPrev .38s ease;transform-origin:left center}
 .qiyam-nav button:disabled{opacity:.35}
+
+.radio-card{display:flex;align-items:center;gap:12px;background:linear-gradient(160deg,#ffffff,#eef6fb);border:3px solid #fff;border-radius:20px;box-shadow:var(--shadow);padding:14px;margin:12px 0}
+.radio-ic{font-size:34px}
+.radio-meta{flex:1;min-width:0}
+.radio-name{font-weight:900;font-size:17px}
+.radio-place{color:#4a6a86;font-size:13px;font-weight:700;margin-top:2px}
+.radio-btn{flex:0 0 auto}
+.radio-btn.on{background:linear-gradient(160deg,#f9a825,#f57f17);color:#fff}
+body.dark .radio-card{background:linear-gradient(160deg,#16283c,#1b324a);border-color:#24425e}
+body.dark .radio-place{color:#9fc3dd}
