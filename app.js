@@ -1029,11 +1029,8 @@ function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return; // أول تثبيت لا يحتاج إعادة تحميل
-    reloading = true;
-    location.reload();
-  });
+  // لا إعادة تحميل عند تحديث عامل الخدمة: كانت تعلّق شاشة بداية TWA أحيانًا؛
+  // التحديث يظهر في الفتحة التالية لأن الهيكل يُقدَّم من الكاش أولًا.
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
     .then(reg => { reg.update().catch(() => {}); })
     .catch(() => {});
@@ -1406,7 +1403,9 @@ window.addEventListener('beforeinstallprompt', e => {
 
 async function boot() {
   try {
-    await loadSection(state.section); const res = null;
+    await Promise.race([loadSection(state.section),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('boot-timeout')), 6000))]);
+    const res = null;
     /* data loaded by loadSection */
   } catch (e) {
     app.innerHTML = '<p style="text-align:center;padding:40px;font-weight:800">تعذّر تحميل بيانات القرآن. أعد فتح التطبيق.</p>';
