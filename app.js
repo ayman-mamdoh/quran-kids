@@ -1203,6 +1203,9 @@ function openSettings() {
     ${dlAllBoxHtml()}
     <div class="tools" style="justify-content:flex-start;margin-top:10px"><button class="bigbtn small green" id="installBtn">📲 تثبيت التطبيق</button>
     </div>
+    <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">الموقع ومواقيت الصلاة</div>
+    ${locPickerHtml('set')}
+    <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">اضغط على موقعك لتحديثه بـ GPS بضغطة واحدة، أو ابحث عن مدينة واخترها — وطريقة الحساب تتغير تلقائيًا حسب البلد.</div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">تطبيقاتنا</div>
     <div class="tools" style="justify-content:flex-start">
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.omanenglish" target="_blank" rel="noopener" style="text-decoration:none">📚 Mastery Revision</a>
@@ -1225,6 +1228,7 @@ function openSettings() {
     toast(state.reciter === 'refaat' ? 'رفعت: سور مختارة، وغيرها المنشاوي' : 'تم تغيير القارئ', 2600); refreshDlAllStatus();
   });
   bindDlAll();
+  bindLocPicker('set', () => { openSettings(); fillTodayStrip(); });
   const ab = $('#appearanceBtn'); if (ab) ab.onclick = () => { $('#sheet').classList.add('hidden'); openFeature('appearance'); };
   $('#installBtn').onclick = async () => {
     if (window.__installPrompt) {
@@ -1466,6 +1470,90 @@ const PRAYER_METHODS = {
 /* حدود تقريبية لاكتشاف البلد من GPS (الأصغر أولًا) */
 const COUNTRY_BOXES=[['QA',24.4,26.3,50.7,51.7],['BH',25.5,26.5,50.3,50.9],['KW',28.5,30.2,46.5,48.5],['LB',33.0,34.7,35.1,36.7],['PS',29.4,33.4,34.2,35.6],['AE',22.5,26.5,51.5,56.5],['OM',16.5,26.5,51.9,60.0],['JO',29.0,33.4,34.9,39.3],['EG',22.0,31.7,24.7,36.9],['SA',16.0,32.2,34.5,55.7],['IQ',29.0,37.4,38.8,48.6],['SY',32.0,37.3,35.7,42.4],['YE',12.0,19.0,42.5,55.0],['TR',35.8,42.2,25.7,45.0],['LY',19.5,33.2,9.3,25.2],['TN',30.2,37.4,7.5,11.6],['DZ',18.9,37.1,-8.7,12.0],['MA',27.6,35.9,-17.0,-1.0],['SD',8.7,22.2,21.8,38.6],['ID',-11,6,95,141],['MY',0.8,7.4,99.6,119.3],['PK',23.5,37.1,60.9,77.8],['BD',20.6,26.6,88.0,92.7],['IN',6.7,35.5,68.1,97.4],['US',24,50,-125,-66],['GB',49.8,58.7,-8.6,1.8]];
 function countryFromCoords(lat,lon){for(const b of COUNTRY_BOXES){if(lat>=b[1]&&lat<=b[2]&&lon>=b[3]&&lon<=b[4])return b[0];}return 'MWL';}
+
+/* مدن سريعة للبحث والاختيار (العواصم تُضاف تلقائيًا من PRAYER_METHODS) */
+const QUICK_CITIES_EXTRA=[
+['مسقط','OM',23.588,58.3829],['نزوى','OM',22.9333,57.5333],['صحار','OM',24.346,56.709],['عبري','OM',23.225,56.515],['صور','OM',22.566,59.528],['الرستاق','OM',23.39,57.424],['إبراء','OM',22.69,58.55],['خصب','OM',26.178,56.248],['الدقم','OM',19.66,57.7],['السيب','OM',23.67,58.19],['مطرح','OM',23.62,58.57],['بهلاء','OM',22.97,57.3],['ثمريت','OM',17.67,54.03],['مرباط','OM',16.99,54.69],['طاقة','OM',17.04,54.4],['رخيوت','OM',16.75,53.42],['ضلكوت','OM',16.7,53.25],['سدح','OM',17.05,55.07],
+['الإسكندرية','EG',31.2001,29.9187],['الجيزة','EG',30.0131,31.2089],['المنصورة','EG',31.0409,31.3785],['طنطا','EG',30.7865,31.0004],['أسيوط','EG',27.1783,31.1859],['الأقصر','EG',25.6872,32.6396],['أسوان','EG',24.0889,32.8998],['بورسعيد','EG',31.2653,32.3019],['الزقازيق','EG',30.5877,31.502],['المنيا','EG',28.1099,30.7503],['سوهاج','EG',26.557,31.6948],['بني سويف','EG',29.0661,31.0994],['الفيوم','EG',29.3084,30.8428],['الإسماعيلية','EG',30.5965,32.2715],['دمياط','EG',31.4175,31.8144],['قنا','EG',26.1642,32.7267],['بنها','EG',30.4667,31.1833],['شبين الكوم','EG',30.5549,31.0136],['كفر الشيخ','EG',31.1107,30.9388],['دمنهور','EG',31.0364,30.4682],
+['الرياض','SA',24.7136,46.6753],['جدة','SA',21.4858,39.1925],['المدينة المنورة','SA',24.5247,39.5692],['الدمام','SA',26.4207,50.0888],['الخبر','SA',26.2172,50.1971],['الطائف','SA',21.4373,40.5127],['تبوك','SA',28.3838,36.555],['أبها','SA',18.2164,42.5053],['بريدة','SA',26.3592,43.9818],['حائل','SA',27.5114,41.7208],['جيزان','SA',16.8892,42.5706],['نجران','SA',17.5656,44.2289],['ينبع','SA',24.0895,38.0618],
+['دبي','AE',25.2048,55.2708],['الشارقة','AE',25.3463,55.4209],['العين','AE',24.2075,55.7447],['عجمان','AE',25.4052,55.5136],['رأس الخيمة','AE',25.8007,55.9762],['الفجيرة','AE',25.1288,56.3265],
+['الجهراء','KW',29.3375,47.6581],['حولي','KW',29.332,48.028],['الأحمدي','KW',29.0769,48.0838],
+['الريان','QA',25.2919,51.4244],['الوكرة','QA',25.1659,51.5975],['الخور','QA',25.68,51.497],
+['المحرق','BH',26.2572,50.6119],['الرفاع','BH',26.13,50.555],
+['إربد','JO',32.5556,35.85],['الزرقاء','JO',32.0728,36.088],['العقبة','JO',29.5267,35.0078],
+['غزة','PS',31.5017,34.4668],['نابلس','PS',32.2211,35.2544],['الخليل','PS',31.5326,35.095],['رام الله','PS',31.898,35.2043],
+['طرابلس','LB',33.8969,35.5016],['صيدا','LB',33.5575,35.3729],['صور','LB',33.2705,35.2038],
+['حلب','SY',36.2021,37.1343],['حمص','SY',34.7324,36.7137],['اللاذقية','SY',35.5317,35.7915],
+['البصرة','IQ',30.5085,47.7804],['الموصل','IQ',36.34,43.13],['أربيل','IQ',36.1901,44.0094],['النجف','IQ',31.99,44.3463],['كربلاء','IQ',32.616,44.0249],
+['عدن','YE',12.7855,45.0187],['تعز','YE',13.5795,44.02],['الحديدة','YE',14.7979,42.9545],['المكلا','YE',14.5425,49.1243],
+['بنغازي','LY',32.1167,20.0667],['مصراتة','LY',32.3754,15.0925],
+['صفاقس','TN',34.7406,10.7603],['سوسة','TN',35.8256,10.6411],
+['وهران','DZ',35.6969,-0.6331],['قسنطينة','DZ',36.365,-6.6147],['عنابة','DZ',36.9,7.7667],
+['الدار البيضاء','MA',33.5731,-7.5898],['مراكش','MA',31.6295,-7.9811],['فاس','MA',34.0181,-5.0078],['طنجة','MA',35.7595,-5.834],
+['أم درمان','SD',15.6445,32.4777],['بورتسودان','SD',19.6158,37.2164],
+['إسطنبول','TR',41.0082,28.9784],['إزمير','TR',38.4237,27.1428],['أنطاليا','TR',36.8969,30.7133],
+['سورابايا','ID',-7.2575,112.7521],['لاهور','PK',31.5204,74.3587],['كراتشي','PK',24.8608,67.0011],
+['مومباي','IN',19.076,72.8777],['حيدر آباد','IN',17.385,78.4867],['شيتاغونغ','BD',22.3569,91.7832],
+['لوس أنجلوس','US',34.0522,-118.2437],['شيكاغو','US',41.8781,-87.6298],['هيوستن','US',29.7604,-95.3698],
+['برمنغهام','GB',52.4808,-1.8998],['مانشستر','GB',53.4808,-2.2426]
+];
+function allQuickCities(){
+  const caps=Object.keys(PRAYER_METHODS).filter(k=>k!=='MWL')
+    .map(k=>({name:PRAYER_METHODS[k].city,cc:k,lat:PRAYER_METHODS[k].lat,lon:PRAYER_METHODS[k].lon}));
+  const seen=new Set(caps.map(c=>c.name+'|'+c.cc));
+  const extra=QUICK_CITIES_EXTRA.map(a=>({name:a[0],cc:a[1],lat:a[2],lon:a[3]}))
+    .filter(c=>!seen.has(c.name+'|'+c.cc));
+  return caps.concat(extra);
+}
+function nearestQuickCity(lat,lon){
+  let best=null,bd=1e9;
+  for(const c of allQuickCities()){
+    const dy=(lat-c.lat)*111,dx=(lon-c.lon)*111*Math.cos(lat*Math.PI/180);
+    const d=Math.sqrt(dx*dx+dy*dy);
+    if(d<bd){bd=d;best=c;}
+  }
+  return {city:best,km:bd};
+}
+function setQuickCity(c,done){
+  const m=PRAYER_METHODS[c.cc]||PRAYER_METHODS.MWL;const old=prayerState();
+  savePrayer({lat:c.lat,lon:c.lon,cc:c.cc,tz:m.tz,label:c.name+'، '+m.name,asr:old.asr||1,gps:false});
+  toast('📍 '+c.name+'، '+m.name+' — طريقة الحساب: '+m.auth,3500);
+  if(done)done();
+}
+/* تغيير موقع سريع: ضغطة على الموقع = تحديث GPS، وبحث مدينة فوري */
+function locPickerHtml(prefix){
+  const p=prayerState();
+  return `<div class="loc-quick">
+    <button type="button" class="loc-current" id="${prefix}LocBtn" title="اضغط لتحديث موقعك بـ GPS">📍 ${esc(p.label)} <span class="loc-refresh">⟳ GPS</span></button>
+    <input type="search" class="loc-search" id="${prefix}CitySearch" placeholder="🔎 ابحث عن مدينة… صلالة، القاهرة، دبي" autocomplete="off" enterkeyhint="search">
+    <div class="loc-results" id="${prefix}CityResults"></div>
+  </div>`;
+}
+function bindLocPicker(prefix,done){
+  const btn=document.getElementById(prefix+'LocBtn');
+  const input=document.getElementById(prefix+'CitySearch');
+  const box=document.getElementById(prefix+'CityResults');
+  if(!btn||!input||!box)return;
+  btn.onclick=()=>{
+    btn.disabled=true;btn.innerHTML='📡 جارٍ تحديد موقعك…';
+    gpsLocate(done,()=>{btn.disabled=false;btn.innerHTML='📍 '+esc(prayerState().label)+' <span class="loc-refresh">⟳ GPS</span>';});
+  };
+  const cities=allQuickCities();
+  const popular=['صلالة','مسقط','القاهرة','مكة المكرمة','المدينة المنورة','الرياض','دبي','الدوحة'];
+  function render(list){
+    box.innerHTML=list.map((c,i)=>`<button type="button" class="loc-city" data-i="${i}">${esc(c.name)} <small>${esc((PRAYER_METHODS[c.cc]||{}).name||'')}</small></button>`).join('')
+      ||'<span class="loc-none">لا توجد مدينة بهذا الاسم — جرّب اسمًا آخر أو اضغط GPS</span>';
+    box.querySelectorAll('.loc-city').forEach(b=>b.onclick=()=>setQuickCity(list[+b.dataset.i],done));
+  }
+  render(popular.map(n=>cities.find(c=>c.name===n)).filter(Boolean));
+  input.oninput=()=>{
+    const q=normAr(input.value);
+    if(!q){render(popular.map(n=>cities.find(c=>c.name===n)).filter(Boolean));return;}
+    const hits=cities.filter(c=>normAr(c.name).includes(q)||normAr((PRAYER_METHODS[c.cc]||{}).name||'').includes(q));
+    hits.sort((a,b)=>(normAr(a.name).startsWith(q)?0:1)-(normAr(b.name).startsWith(q)?0:1));
+    render(hits.slice(0,10));
+  };
+}
 function prayerState(){
   try{const p=JSON.parse(localStorage.getItem('qk.prayer')||'null');if(p&&p.lat)return p;}catch(e){}
   return {lat:17.0151,lon:54.0924,label:'صلالة، عُمان (افتراضي — فعّل GPS لموقعك)',cc:'OM',tz:'Asia/Muscat',asr:1,gps:false};
@@ -1599,7 +1687,7 @@ function renderHijri(view){
   app.innerHTML=`
   <div class="topbar"><button class="iconbtn" id="hBack" aria-label="رجوع">↩</button><h2>🌙 التقويم الهجري</h2><span style="width:44px"></span></div>
   <div class="prayer-head">
-    <div class="prayer-loc">📍 ${esc(p.label)}</div>
+    ${locPickerHtml('h')}
     <div class="hijri-today">${esc(hijriString(cc,p.tz))}</div>
     <div class="prayer-hijri">${esc(new Intl.DateTimeFormat('ar-EG',{timeZone:p.tz,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()))} ميلادي</div>
     <p class="hint">طريقة بلدك: ${esc(HIJRI_METHODS[cc]||'الجهة الرسمية في بلدك — رؤية الهلال')}.
@@ -1612,7 +1700,6 @@ function renderHijri(view){
     </div>
     <div class="prayer-opts"><label>البلد
       <select id="hCountry">${Object.keys(PRAYER_METHODS).map(k=>`<option value="${k}" ${k===cc?'selected':''}>${PRAYER_METHODS[k].name}</option>`).join('')}</select></label></div>
-    <button class="bigbtn small" id="hGps">📡 حدّد موقعي بـ GPS</button>
   </div>
   <div class="hijri-nav">
     <button class="chip" id="hPrev">▶ الشهر السابق</button>
@@ -1637,20 +1724,24 @@ function renderHijri(view){
   const hr=$('#hAdjReset');if(hr)hr.onclick=()=>{setHijriAdj(cc,0);hijriView=null;renderHijri();};
   $('#hCountry').onchange=e=>{const ncc=e.target.value;const m=PRAYER_METHODS[ncc];
     savePrayer({lat:m.lat,lon:m.lon,cc:ncc,tz:m.tz,label:m.city+'، '+m.name,asr:p.asr||1,gps:false});hijriView=null;renderHijri();};
-  $('#hGps').onclick=()=>gpsLocate(()=>{hijriView=null;renderHijri();});
+  bindLocPicker('h',()=>{hijriView=null;renderHijri();});
   window.scrollTo(0,0);
 }
-function gpsLocate(done){
-  if(!navigator.geolocation){toast('الموقع غير متاح على هذا الجهاز');return;}
+function gpsLocate(done,fail){
+  if(!navigator.geolocation){toast('الموقع غير متاح على هذا الجهاز');if(fail)fail();return;}
   toast('جارٍ تحديد الموقع…',4000);
   navigator.geolocation.getCurrentPosition(pos=>{
     const lat=pos.coords.latitude,lon=pos.coords.longitude;
     const cc=countryFromCoords(lat,lon);const m=PRAYER_METHODS[cc];const old=prayerState();
+    const near=nearestQuickCity(lat,lon);
+    const label=(near.city&&near.km<=80)
+      ? (near.km<=15?near.city.name:'قرب '+near.city.name)+'، '+m.name
+      : 'موقعك الحالي — '+m.name+' ('+lat.toFixed(3)+'، '+lon.toFixed(3)+')';
     savePrayer({lat:lat,lon:lon,cc:cc,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||m.tz,
-      label:'موقعك الحالي — '+m.name+' ('+lat.toFixed(3)+'، '+lon.toFixed(3)+')',asr:old.asr||1,gps:true});
-    toast('تم تحديد الموقع: '+m.name);done();
-  },()=>toast('تعذّر تحديد الموقع — فعّل إذن الموقع أو اختر البلد يدويًا',3500),
-  {enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+      label:label,asr:old.asr||1,gps:true});
+    toast('📍 '+label+' — طريقة الحساب: '+m.auth,3500);if(done)done();
+  },()=>{toast('تعذّر تحديد الموقع — فعّل إذن الموقع أو ابحث عن مدينتك',3500);if(fail)fail();},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 /* ---------------- الأذان ---------------- */
 const MUEZZINS=[
@@ -1731,10 +1822,9 @@ function renderPrayer(){
   app.innerHTML=`
   <div class="topbar"><button class="iconbtn" id="pBack" aria-label="رجوع">↩</button><h2>🕌 مواقيت الصلاة والقبلة</h2><span style="width:44px"></span></div>
   <div class="prayer-head">
-    <div class="prayer-loc">📍 ${esc(p.label)}</div>
+    ${locPickerHtml('p')}
     <div class="prayer-hijri">${esc(hijri)}</div>
     <div class="prayer-next">الصلاة القادمة: <b>${next[1]}</b> ${fmtTime(t[next[0]])} <span id="pCountdown"></span></div>
-    <button class="bigbtn" id="pGps">📡 حدّد موقعي بـ GPS</button>
     <div class="prayer-opts">
       <label>البلد وطريقة الحساب
         <select id="pCountry">${Object.keys(PRAYER_METHODS).map(k=>`<option value="${k}" ${k===p.cc?'selected':''}>${PRAYER_METHODS[k].name} — ${PRAYER_METHODS[k].auth}</option>`).join('')}</select></label>
@@ -1777,7 +1867,7 @@ function renderPrayer(){
   $('#pBack').onclick=()=>{stopPrayerTimers();renderHome();window.scrollTo(0,0);};
   $('#pAdhkar').onclick=()=>renderAdhkar();
   $('#pHijri').onclick=()=>renderHijri();
-  $('#pGps').onclick=()=>gpsLocate(renderPrayer);
+  bindLocPicker('p',renderPrayer);
   $('#adOn').onchange=e=>{const a=adhanState();a.on=e.target.checked;saveAdhan(a);
     if(a.on){/* فتح الصوت بإيماءة المستخدم حتى يسمح المتصفح بالتشغيل لاحقًا */
       const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];
