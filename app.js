@@ -1189,6 +1189,7 @@ function initTrace() {
 /* ---------------- إعدادات ---------------- */
 function openSettings() {
   const dl = window.__installPrompt;
+  const ad = adhanState();
   $('#sheetBody').innerHTML = `
     <h3>الإعدادات</h3>
     <div style="font-weight:800;color:#4a6a86;margin:10px 0 6px">القارئ</div>
@@ -1206,6 +1207,16 @@ function openSettings() {
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">الموقع ومواقيت الصلاة</div>
     ${locPickerHtml('set')}
     <div style="color:#4a6a86;font-weight:700;font-size:.85rem;margin-top:6px">اضغط على موقعك لتحديثه بـ GPS بضغطة واحدة، أو ابحث عن مدينة واخترها — وطريقة الحساب تتغير تلقائيًا حسب البلد.</div>
+    <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">صوت الأذان</div>
+    <div class="tools" style="justify-content:flex-start">
+      ${MUEZZINS.map(m=>`<button class="chip ${ad.muezzin===m.id?'on':''}" data-muezzin="${m.id}">${m.name}</button>`).join('')}
+    </div>
+    <div class="tools" style="justify-content:flex-start;margin-top:8px">
+      <button class="chip ${ad.mode!=='takbir'?'on':''}" data-admode="full">الأذان كاملًا</button>
+      <button class="chip ${ad.mode==='takbir'?'on':''}" data-admode="takbir">تكبيرتين فقط</button>
+      <button class="chip" id="setAdPreview">▶ استمع</button>
+      <button class="chip" id="setAdStop">⏹ إيقاف</button>
+    </div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">تطبيقاتنا</div>
     <div class="tools" style="justify-content:flex-start">
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.omanenglish" target="_blank" rel="noopener" style="text-decoration:none">📚 Mastery Revision</a>
@@ -1229,6 +1240,10 @@ function openSettings() {
   });
   bindDlAll();
   bindLocPicker('set', () => { openSettings(); fillTodayStrip(); });
+  document.querySelectorAll('[data-muezzin]').forEach(b=>b.onclick=()=>{const a=adhanState();a.muezzin=b.dataset.muezzin;saveAdhan(a);document.querySelectorAll('[data-muezzin]').forEach(x=>x.classList.toggle('on',x===b));toast('صوت الأذان: '+b.textContent);});
+  document.querySelectorAll('[data-admode]').forEach(b=>b.onclick=()=>{const a=adhanState();a.mode=b.dataset.admode;saveAdhan(a);document.querySelectorAll('[data-admode]').forEach(x=>x.classList.toggle('on',x===b));toast(a.mode==='takbir'?'سيُشغَّل أول تكبيرتين فقط':'سيُشغَّل الأذان كاملًا');});
+  const sap=$('#setAdPreview'); if(sap)sap.onclick=()=>{const a=adhanState();const m=MUEZZINS.find(x=>x.id===a.muezzin)||MUEZZINS[0];stopAll();startAdhan(m,a.mode).then(()=>toast('الأذان بصوت '+m.name+(a.mode==='takbir'?' — تكبيرتين فقط':''))).catch(()=>toast('تعذّر تشغيل الصوت — تحقق من الاتصال أول مرة'));};
+  const sas=$('#setAdStop'); if(sas)sas.onclick=()=>{adhanAudio.pause();adhanAudio.currentTime=0;};
   const ab = $('#appearanceBtn'); if (ab) ab.onclick = () => { $('#sheet').classList.add('hidden'); openFeature('appearance'); };
   $('#installBtn').onclick = async () => {
     if (window.__installPrompt) {
@@ -1748,16 +1763,10 @@ const MUEZZINS=[
   {id:'makkah',name:'مكة — الحرم المكي (علي بن أحمد ملا)',url:'https://prayertime.live/audio/adhan/093-ali-ibn-ahmad-mala-1.mp3',takbir:17},
   {id:'madinah',name:'المدينة — المسجد النبوي',url:'https://prayertime.live/audio/adhan/031-adhan-al-haram-al-madani-1.mp3',takbir:15},
   {id:'refaat-cairo',name:'القاهرة — محمد رفعت',url:'https://archive.org/download/Encyclopedia-of-Sheikh.Mohammed-Rifat/00-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86/00-1-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86%20%D8%A7%D9%84%D8%A7%D9%88%D9%84%20%D8%A7%D9%84%D9%85%D8%B4%D9%87%D9%88%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%A7%D8%B5%D9%84%D9%8A%D8%A9.mp3',takbir:22},
-  {id:'ozcan',name:'الأسلوب التركي — حافظ مصطفى أوزجان',url:'https://cdn.aladhan.com/audio/adhans/a2.mp3',takbir:16},
-  {id:'afasy',name:'مشاري راشد العفاسي',url:'https://cdn.aladhan.com/audio/adhans/a9.mp3',takbir:14},
-  {id:'nafees',name:'أحمد النفيس',url:'https://cdn.aladhan.com/audio/adhans/a1.mp3',takbir:15},
-  {id:'afasy-dubai',name:'العفاسي — تلفزيون دبي',url:'https://cdn.aladhan.com/audio/adhans/a4.mp3',takbir:14},
-  {id:'afasy2',name:'العفاسي — تسجيل آخر',url:'https://cdn.aladhan.com/audio/adhans/a7.mp3',takbir:14},
-  {id:'zahrani',name:'منصور الزهراني',url:'https://cdn.aladhan.com/audio/adhans/a11-mansour-al-zahrani.mp3',takbir:15}
 ];
 function adhanState(){
-  try{const a=JSON.parse(localStorage.getItem('qk.adhan')||'null');if(a)return a;}catch(e){}
-  return {on:false,muezzin:'afasy',mode:'full',prayers:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},notify:false};
+  try{const a=JSON.parse(localStorage.getItem('qk.adhan')||'null');if(a){if(!MUEZZINS.some(m=>m.id===a.muezzin))a.muezzin='makkah';if(a.mode!=='takbir')a.mode='full';a.prayers=a.prayers||{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true};return a;}}catch(e){}
+  return {on:false,muezzin:'makkah',mode:'full',prayers:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},notify:false};
 }
 function saveAdhan(a){try{localStorage.setItem('qk.adhan',JSON.stringify(a));}catch(e){}}
 const adhanAudio=new Audio();adhanAudio.preload='auto';
