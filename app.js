@@ -1806,6 +1806,26 @@ function initAdhanScheduler(){
   adhanTick();adhanTimer=setInterval(adhanTick,20000);
 }
 setTimeout(initAdhanScheduler,0);
+/* تحديث الموقع تلقائيًا عند فتح التطبيق إذا كان إذن GPS ممنوحًا — بصمت، وبدون طلب إذن جديد، والبديل هو الموقع المحفوظ */
+async function autoUpdateLocation(){
+  try{
+    if(!navigator.geolocation||!navigator.permissions)return;
+    const perm=await navigator.permissions.query({name:'geolocation'});
+    if(perm.state!=='granted')return;
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const lat=pos.coords.latitude,lon=pos.coords.longitude;
+      const cc=countryFromCoords(lat,lon);const m=PRAYER_METHODS[cc];const old=prayerState();
+      const near=nearestQuickCity(lat,lon);
+      const label=(near.city&&near.km<=80)
+        ? (near.km<=15?near.city.name:'قرب '+near.city.name)+'، '+m.name
+        : 'موقعك الحالي — '+m.name+' ('+lat.toFixed(3)+'، '+lon.toFixed(3)+')';
+      savePrayer({lat:lat,lon:lon,cc:cc,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||m.tz,
+        label:label,asr:old.asr||1,gps:true});
+      fillTodayStrip();initAdhanScheduler();
+    },()=>{},{enableHighAccuracy:false,timeout:10000,maximumAge:600000});
+  }catch(e){}
+}
+setTimeout(autoUpdateLocation,0);
 let prayerTimer=null,compassHandler=null,adhkarAudio=new Audio(),adhkarQueue=[];
 function stopPrayerTimers(){if(prayerTimer){clearInterval(prayerTimer);prayerTimer=null;}
   if(compassHandler){window.removeEventListener('deviceorientationabsolute',compassHandler);window.removeEventListener('deviceorientation',compassHandler);compassHandler=null;}}
