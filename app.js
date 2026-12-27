@@ -1207,7 +1207,7 @@ function openSettings() {
     <div class="tools" style="justify-content:flex-start">
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.omanenglish" target="_blank" rel="noopener" style="text-decoration:none">📚 Mastery Revision</a>
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.stepenglish" target="_blank" rel="noopener" style="text-decoration:none">🎯 STEP</a>
-      <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.qurankids" target="_blank" rel="noopener" style="text-decoration:none">CA</a>
+      <a class="chip" href="https://mr-ayman-english.github.io/mr-ayman/" target="_blank" rel="noopener" style="text-decoration:none">Continuous Assessment Mr. Ayman</a>
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.akhirkalam" target="_blank" rel="noopener" style="text-decoration:none">🌙 آخر كلام في تفسير الأحلام</a>
     </div>
     <div class="note">
