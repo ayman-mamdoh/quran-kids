@@ -302,6 +302,7 @@ body.tafsir-open{padding-bottom:52dvh}
 .qiyam-wrap{text-align:center;min-height:300px;position:relative}
 .qiyam-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;color:#4a6a86;background:#fff;border-radius:10px;min-height:300px;z-index:1}
 .qiyam-frame{width:100%;height:78dvh;border:0;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(36,66,94,.18)}
+.qiyam-page-img{display:block;width:100%;height:auto;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(36,66,94,.18)}
 .qiyam-dl{text-decoration:none;box-sizing:border-box}
 
 /* ---------- مواقيت الصلاة والقبلة والأذكار ---------- */

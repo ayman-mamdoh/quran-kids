@@ -1254,11 +1254,15 @@ function normAr(s) {
   return (s || '').replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
     .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
 }
+function qiyamPageSrc(page) {
+  return `data/qiyam-pages/p-${String(page).padStart(3, '0')}.jpg`;
+}
 let qiyamPreloaded = false;
 function preloadQiyamBook() {
   if (qiyamPreloaded) return; qiyamPreloaded = true;
-  // يُنزَّل الكتاب في الخلفية أثناء اختيار الفصل، فيفتح النص فورًا عند الضغط
-  fetch('data/qiyam-alquran.pdf').catch(() => { qiyamPreloaded = false; });
+  // تُجهَّز صفحة آخر قراءة في الخلفية فتظهر فورًا عند فتح الكتاب
+  const page = Math.min(QIYAM_PAGES, Math.max(1, parseInt(localStorage.getItem('qk.qiyamPage') || '1', 10) || 1));
+  const img = new Image(); img.src = qiyamPageSrc(page);
 }
 async function renderQiyamHome() {
   stopAll();
@@ -1319,8 +1323,7 @@ async function renderQiyamHome() {
   };
   window.scrollTo(0, 0);
 }
-/* عارض الكتاب: عارض PDF الأصلي في المتصفح (يرسم العربية المتصلة صحيحة؛
-   PDF.js كان يفكك حروف الخط العربي المضغوط في هذا الملف) */
+/* عارض الكتاب: صور صفحات مرسومة من الأصل (انظر drawPageImage) */
 function jumpQiyamPage(pdfPage) {
   qiyamPage = Math.min(Math.max(1, pdfPage), QIYAM_PAGES);
   if ($('#qCanvasWrap')) { drawQiyamPage(); $('#qCanvasWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -1348,24 +1351,31 @@ async function openQiyamPage(pdfPage) {
   window.scrollTo(0, 0);
   drawQiyamPage();
 }
-function drawPdfFrame(wrap, file, page, title, dir) {
+/* صفحات الكتاب صورٌ مرسومة من PDF الأصلي: WebView داخل تطبيق أندرويد
+   لا يعرض PDF في iframe أصلًا (صفحة بيضاء)، والصورة تظهر في كل مكان
+   وتحفظ العربية المتصلة كما هي. تُخزَّن كل صفحة تُفتح للعمل بدون نت. */
+function drawPageImage(wrap, src, title, dir, preloadSrcs) {
   if (!wrap) return;
-  // إعادة إنشاء العارض عند كل تقليب: تغيير hash وحده لا يقلّب في عارضات الهاتف
-  wrap.querySelectorAll('iframe,.qiyam-loading').forEach(el => el.remove());
+  wrap.querySelectorAll('iframe,img.qiyam-page-img,.qiyam-loading').forEach(el => el.remove());
   const load = document.createElement('div'); load.className = 'qiyam-loading'; load.textContent = '⏳ جارٍ فتح الصفحة…'; wrap.appendChild(load);
-  const frame = document.createElement('iframe');
-  frame.className = 'qiyam-frame' + (dir ? (dir > 0 ? ' flip-next' : ' flip-prev') : '');
-  frame.title = title;
-  frame.onload = () => load.remove();
-  wrap.appendChild(frame);
-  frame.src = `${file}?flip=${page}#page=${page}&toolbar=0&navpanes=0&view=FitH`;
+  const img = document.createElement('img');
+  img.className = 'qiyam-page-img' + (dir ? (dir > 0 ? ' flip-next' : ' flip-prev') : '');
+  img.alt = title;
+  img.onload = () => {
+    load.remove();
+    (preloadSrcs || []).forEach(s => { const p = new Image(); p.src = s; });
+  };
+  img.onerror = () => { load.textContent = 'تعذّر فتح الصفحة، تحقق من الاتصال ثم قلّب مرة أخرى.'; };
+  wrap.appendChild(img);
+  img.src = src;
 }
 function drawQiyamPage(dir) {
   const wrap = $('#qCanvasWrap'); if (!wrap) return;
   try { localStorage.setItem('qk.qiyamPage', String(qiyamPage)); } catch (e) { }
   const lbl = $('#qPageLbl');
   if (lbl) lbl.textContent = `صفحة ${qiyamPage} من ${QIYAM_PAGES}`;
-  drawPdfFrame(wrap, 'data/qiyam-alquran.pdf', qiyamPage, 'قيم القرآن', dir);
+  const around = [qiyamPage + 1, qiyamPage - 1].filter(p => p >= 1 && p <= QIYAM_PAGES).map(qiyamPageSrc);
+  drawPageImage(wrap, qiyamPageSrc(qiyamPage), `قيم القرآن — صفحة ${qiyamPage}`, dir, around);
   const pv = $('#qPrev'), nx = $('#qNext'); if (pv) pv.disabled = qiyamPage >= QIYAM_PAGES; if (nx) nx.disabled = qiyamPage <= 1;
 }
 /* جدول الحصيلة الكامل: PDF صفحتان يظهر مباشرة بعارض المتصفح الأصلي */
@@ -1393,7 +1403,7 @@ function drawQiyamTable() {
   const wrap = $('#qTWrap'); if (!wrap) return;
   const lbl = $('#qTPageLbl');
   if (lbl) lbl.textContent = `صفحة ${qiyamTablePage} من 2`;
-  drawPdfFrame(wrap, 'data/qiyam-values-table.pdf', qiyamTablePage, 'جدول الحصيلة الكامل');
+  drawPageImage(wrap, `data/qiyam-table-${qiyamTablePage}.jpg`, `جدول الحصيلة الكامل — صفحة ${qiyamTablePage}`);
 }
 /* ---------------- تشغيل ---------------- */
 window.addEventListener('beforeinstallprompt', e => {
