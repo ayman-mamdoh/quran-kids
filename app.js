@@ -1205,9 +1205,10 @@ function openSettings() {
     </div>
     <div style="font-weight:800;color:#4a6a86;margin:16px 0 6px">تطبيقاتنا</div>
     <div class="tools" style="justify-content:flex-start">
-      <a class="chip" href="https://ayman-mamdoh.github.io/akhir-kalam/" target="_blank" rel="noopener" style="text-decoration:none">🌙 آخر كلام في تفسير الأحلام</a>
-      <a class="chip" href="https://ayman-mamdoh.github.io/treasure-house/" target="_blank" rel="noopener" style="text-decoration:none">🏠 بيت الكنوز — ألعاب إنجليزي</a>
-      <a class="chip" href="https://ayman-mamdoh.github.io/koki/" target="_blank" rel="noopener" style="text-decoration:none">🏫 مدرسة ظفار للبنين</a>
+      <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.omanenglish" target="_blank" rel="noopener" style="text-decoration:none">📚 Mastery Revision</a>
+      <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.stepenglish" target="_blank" rel="noopener" style="text-decoration:none">🎯 STEP</a>
+      <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.qurankids" target="_blank" rel="noopener" style="text-decoration:none">CA</a>
+      <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.akhirkalam" target="_blank" rel="noopener" style="text-decoration:none">🌙 آخر كلام في تفسير الأحلام</a>
     </div>
     <div class="note">
       <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
