@@ -2141,8 +2141,19 @@ const RADIO_STATIONS=[
   urls:['https://partwota.cdn.mgmlcdn.com/quranrdoorg/quranrdo.stream_aac/chunklist.m3u8','https://awwabradio.com/muscat']}
 ];
 const radioAudio=new Audio(); radioAudio.preload='none';
-let radioStation=localStorage.getItem('qk.radio')||'cairo';
+/* داخل تطبيق أندرويد الإذاعة واحدة: خدمة الودجت نفسها تشغّل إذاعة التطبيق،
+   فالمحطة المختارة والحالة مشتركة بين التطبيق والودجت ولا تختلف أبدًا. */
+const nativeRadio=(window.AhlDhikr&&typeof AhlDhikr.playRadio==='function')?window.AhlDhikr:null;
+let radioStation=(nativeRadio?AhlDhikr.getRadioStation():localStorage.getItem('qk.radio'))||'cairo';
 let radioPlaying=false, radioUrlIdx=0;
+function syncNativeRadio(){
+  if(!nativeRadio)return;
+  const st=AhlDhikr.getRadioStation(), on=!!AhlDhikr.isRadioPlaying();
+  if(st&&st!==radioStation){radioStation=st;try{localStorage.setItem('qk.radio',st);}catch(e){}}
+  if(on!==radioPlaying)radioPlaying=on;
+  updateRadioUI();
+}
+if(nativeRadio)setInterval(syncNativeRadio,2000);
 function radioStationById(id){return RADIO_STATIONS.find(x=>x.id===id)||RADIO_STATIONS[0];}
 function radioUrls(st){
   // HLS (عُمان) يعمل أصلًا في سفاري وبعض المتصفحات؛ غيرها يبدأ بالبديل MP3
@@ -2153,6 +2164,7 @@ function playRadio(id){
   const st=radioStationById(id||radioStation); radioStation=st.id;
   try{localStorage.setItem('qk.radio',st.id);}catch(e){}
   const gen=claimAudio('radio');
+  if(nativeRadio){AhlDhikr.playRadio(st.id);radioPlaying=true;updateRadioUI();return;}
   radioUrlIdx=0; tryRadioUrl(st,gen);
   if('mediaSession' in navigator){
     try{
@@ -2174,6 +2186,7 @@ function tryRadioUrl(st,gen){
 }
 function stopRadio(){
   audioGen++;
+  if(nativeRadio){try{AhlDhikr.stopRadio();}catch(e){}}
   radioPlaying=false; radioAudio.onerror=null;
   try{radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();}catch(e){}
   updateRadioUI();
@@ -2197,12 +2210,12 @@ function renderRadio(){
     <div class="radio-meta"><div class="radio-name">${esc(st.name)}</div><div class="radio-place">${esc(st.place)} · بث مباشر</div></div>
     <button class="bigbtn small radio-btn" data-radio-btn="${st.id}">▶ استمع مباشرة</button>
   </div>`).join('')}
-  <p class="hint">البث من إذاعات القاهرة والسعودية وسلطنة عُمان عبر الإنترنت، ويحتاج اتصالًا. إذا تعذّر مصدر انتقل التطبيق تلقائيًا إلى بديل. من ويدجت الشاشة الرئيسية (أيقونة الراديو) تعمل الإذاعة في الخلفية حتى بعد إغلاق التطبيق، ومن إشعارها تبدّل المحطة أو توقفها.</p>`;
+  <p class="hint">البث من إذاعات القاهرة والسعودية وسلطنة عُمان عبر الإنترنت، ويحتاج اتصالًا. إذا تعذّر مصدر انتقل التطبيق تلقائيًا إلى بديل. إذاعة التطبيق والودجت واحدة بنفس المحطة المختارة، وتعمل في الخلفية حتى بعد إغلاق التطبيق، ومن إشعارها تبدّل المحطة أو توقفها.</p>`;
   $('#radioBack').onclick=()=>renderHome();
   app.querySelectorAll('[data-radio-btn]').forEach(b=>b.onclick=()=>{
     if(radioPlaying&&radioStation===b.dataset.radioBtn)stopRadio();else playRadio(b.dataset.radioBtn);
   });
-  updateRadioUI(); window.scrollTo(0,0);
+  if(nativeRadio)syncNativeRadio();else updateRadioUI(); window.scrollTo(0,0);
 }
 
 /* ================= بطاقة اليوم — رسائل صباح ومساء وجمعة ومناسبات ================= */
