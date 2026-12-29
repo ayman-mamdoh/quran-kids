@@ -1,4 +1,4 @@
-/* ============ تعليم القرآن ============ */
+/* ============ أهل الذكر ============ */
 const RECITERS = {
   alafasy:   { id: 'ar.alafasy', name: 'العفاسي',   q: 64 },
   husary:    { id: 'ar.husary', name: 'الحصري', q: 64 },
@@ -229,7 +229,7 @@ function renderHome() {
   <div class="hero">
     ${MASCOT}
     <div>
-      <h1>تعليم القرآن</h1>
+      <h1>أهل الذكر</h1>
       <p>قراءة وتلاوة وحفظ وتفسير بإذن الله</p>
     </div>
     <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
@@ -1225,10 +1225,10 @@ function openSettings() {
       <a class="chip" href="https://play.google.com/apps/testing/io.github.aymanmamdoh.akhirkalam" target="_blank" rel="noopener" style="text-decoration:none">🌙 آخر كلام في تفسير الأحلام</a>
     </div>
     <div class="note">
-      <b>تعليم القرآن</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
+      <b>أهل الذكر</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
       التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
-      التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. تُحفظ الآيات التي تفتحها للعمل بدون نت.
+      التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. أصوات الأذان من مكتبة prayertime.live القابلة للتنزيل، وأذان محمد رفعت من Internet Archive. تُحفظ الآيات التي تفتحها للعمل بدون نت.
     </div>`;
   $('#sheet').classList.remove('hidden');
   document.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
@@ -1763,6 +1763,9 @@ const MUEZZINS=[
   {id:'makkah',name:'مكة — الحرم المكي (علي بن أحمد ملا)',url:'https://prayertime.live/audio/adhan/093-ali-ibn-ahmad-mala-1.mp3',takbir:17},
   {id:'madinah',name:'المدينة — المسجد النبوي',url:'https://prayertime.live/audio/adhan/031-adhan-al-haram-al-madani-1.mp3',takbir:15},
   {id:'refaat-cairo',name:'القاهرة — محمد رفعت',url:'https://archive.org/download/Encyclopedia-of-Sheikh.Mohammed-Rifat/00-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86/00-1-%D8%A7%D9%84%D8%A7%D8%B0%D8%A7%D9%86%20%D8%A7%D9%84%D8%A7%D9%88%D9%84%20%D8%A7%D9%84%D9%85%D8%B4%D9%87%D9%88%D8%B1%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%A7%D8%B5%D9%84%D9%8A%D8%A9.mp3',takbir:22},
+  {id:'mishary-alafasy',name:'مشاري راشد العفاسي',url:'https://prayertime.live/audio/adhan/155-mishary-rashid-alafasy-1.mp3',takbir:17},
+  {id:'minshawi',name:'محمد صديق المنشاوي',url:'https://prayertime.live/audio/adhan/160-mohamed-siddiq-el-minshawi-1.mp3',takbir:18},
+  {id:'abdulbasit',name:'عبد الباسط عبد الصمد',url:'https://prayertime.live/audio/adhan/021-abdulbasit-abdusamad-5.mp3',takbir:14},
 ];
 function adhanState(){
   try{const a=JSON.parse(localStorage.getItem('qk.adhan')||'null');if(a){if(!MUEZZINS.some(m=>m.id===a.muezzin))a.muezzin='makkah';if(a.mode!=='takbir')a.mode='full';a.prayers=a.prayers||{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true};return a;}}catch(e){}
@@ -1784,7 +1787,7 @@ function playAdhan(prayerName){
     .catch(()=>toast('🕌 حان وقت صلاة '+prayerName+' — اضغط تشغيل الأذان في صفحة المواقيت',6000));
   if(a.notify&&'Notification' in window&&Notification.permission==='granted'){
     const title='حان وقت صلاة '+prayerName;
-    const opts={body:'الأذان بصوت '+m.name+' — تعليم القرآن',icon:'icons/icon-192.png',tag:'qk-adhan',dir:'rtl',lang:'ar'};
+    const opts={body:'الأذان بصوت '+m.name+' — أهل الذكر',icon:'icons/icon-192.png',tag:'qk-adhan',dir:'rtl',lang:'ar'};
     if(navigator.serviceWorker&&navigator.serviceWorker.ready)
       navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts);}catch(e){}});
     else try{new Notification(title,opts);}catch(e){}
@@ -2054,7 +2057,7 @@ function playRadio(id){
   radioUrlIdx=0; tryRadioUrl(st);
   if('mediaSession' in navigator){
     try{
-      navigator.mediaSession.metadata=new MediaMetadata({title:st.name,artist:'بث مباشر',album:'تعليم القرآن'});
+      navigator.mediaSession.metadata=new MediaMetadata({title:st.name,artist:'بث مباشر',album:'أهل الذكر'});
       navigator.mediaSession.setActionHandler('play',()=>playRadio(st.id));
       navigator.mediaSession.setActionHandler('pause',()=>stopRadio());
       navigator.mediaSession.setActionHandler('stop',()=>stopRadio());
@@ -2200,7 +2203,7 @@ function renderCard(type){
   <div class="msg-card" id="msgCard">
     <div class="msg-card-title">${CARD_TITLES[card.type]}</div>
     <div class="msg-card-text">${esc(card.text).replace(/\n/g,'<br>')}</div>
-    <div class="msg-card-foot">🤲 راسل من تحب — ${esc(hijri)}<br>تعليم القرآن</div>
+    <div class="msg-card-foot">🤲 راسل من تحب — ${esc(hijri)}<br>أهل الذكر</div>
   </div>
   <p class="hint">بطاقة جديدة كل يوم تلقائيًا. شاركها صورةً أو نصًا مع من تحب.</p>
   <div class="card-actions">
@@ -2211,7 +2214,7 @@ function renderCard(type){
   </div>`;
   $('#cardBack').onclick=()=>{renderHome();window.scrollTo(0,0);};
   app.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>renderCard(b.dataset.card));
-  const shareText=card.text+'\n\n🤲 من تطبيق تعليم القرآن\nhttps://ayman-mamdoh.github.io/quran-kids/';
+  const shareText=card.text+'\n\n🤲 من تطبيق أهل الذكر\nhttps://ayman-mamdoh.github.io/quran-kids/';
   $('#cardWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank');
   $('#cardCopy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText);toast('تم نسخ النص ✓');}catch(e){toast('تعذّر النسخ');}};
   $('#cardDl').onclick=async()=>{const blob=await drawCardImage(card,hijri);downloadBlob(blob,'بطاقة-اليوم.png');};
@@ -2259,7 +2262,7 @@ function drawCardImage(card,hijri){
     x.fillText('راسل من تحب',W/2,H-190);
     x.font='600 38px Baloo, Tahoma, sans-serif';
     x.fillText(hijri,W/2,H-125);
-    x.fillText('تعليم القرآن',W/2,H-65);
+    x.fillText('أهل الذكر',W/2,H-65);
     c.toBlob(b=>resolve(b),'image/png');
   });
 }
