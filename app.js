@@ -44,6 +44,20 @@ const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const audio = new Audio();
 audio.preload = 'auto';
+/* صوت واحد فقط في كل مرة: التلاوة والراديو والأذان والأذكار والحديث لا تتداخل.
+   claimAudio يوقف كل صوت آخر ويرفع عدّاد الجيل حتى لا يبدأ صوت قديم متأخر
+   (بعد تحميل توقيتات مثلًا) فوق الصوت الجديد. */
+let audioGen = 0;
+function stopAdhanAudio(){try{adhanAudio.pause();adhanAudio.currentTime=0;adhanAudio.ontimeupdate=null;}catch(e){}}
+function claimAudio(except){
+  audioGen++;
+  if(except!=='recitation')stopAll();
+  if(except!=='radio'&&typeof radioAudio!=='undefined')stopRadio();
+  if(except!=='adhan'&&typeof adhanAudio!=='undefined')stopAdhanAudio();
+  if(except!=='adhkar'&&typeof adhkarAudio!=='undefined')stopAdhkarAudio();
+  if(except!=='speech'&&window.speechSynthesis)speechSynthesis.cancel();
+  return audioGen;
+}
 
 function save(k, v) { localStorage.setItem('qk.' + k, typeof v === 'string' ? v : JSON.stringify(v)); }
 function saveLastAyah(surahN, ayahI) {
@@ -235,9 +249,6 @@ function renderHome() {
     <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
-  <div class="sect-title"><span class="dot"></span> الكتاب</div>
-  <button class="qiyam-home" id="qiyamHome"><span class="qiyam-home-t">📚 قيم القرآن</span>
-    <span class="qiyam-home-s">كتاب: دراسة في الألفاظ والسياق — 41 فصلًا في قيم القرآن، مع بحث داخل الكتاب</span></button>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
   <div class="icon-row">
     <button class="icon-tile prayer-home" id="prayerHome"><span class="it-ic">🕌</span><span class="it-t">المواقيت والقبلة</span></button>
@@ -274,7 +285,6 @@ function renderHome() {
     openSurah(n, undefined, target ? target.ayah : null);
   };
   const hs = $('#homeSettings'); if (hs) hs.onclick = openSettings;
-  const qh = $('#qiyamHome'); if (qh) { qh.onclick = renderQiyamHome; qh.addEventListener('pointerdown', preloadQiyamBook); }
   const ph = $('#prayerHome'); if (ph) ph.onclick = renderPrayer;
   const hh = $('#hijriHome'); if (hh) hh.onclick = () => renderHijri();
   const ah = $('#adhkarHome'); if (ah) ah.onclick = () => renderAdhkar();
@@ -399,6 +409,18 @@ function playerHTML() {
   <div class="player" id="player">
     <div class="pmeta" id="pmeta">الآية ١</div>
     <div class="ptxt" id="ptxt">${esc(s.ayahs[0].text)}</div>
+    <div class="row" style="margin-top:10px">
+      <button class="chip" data-view="ayahs">آيات</button>
+      <button class="chip" data-view="mushaf">📖 صفحة مصحف</button>
+    </div>
+    <div id="mushafBox" style="display:none">
+      <div class="row" style="margin:10px 0">
+        <button class="round" id="mushafPrev" aria-label="الصفحة السابقة">⏭</button>
+        <span class="chip" id="mushafLbl" style="pointer-events:none">صفحة 1 من 604</span>
+        <button class="round" id="mushafNext" aria-label="الصفحة التالية">⏮</button>
+      </div>
+      <div id="mushafBody" dir="rtl" style="background:#fffdf5;color:#212121;border:3px double #b8860b;border-radius:14px;padding:18px 16px;font-size:25px;line-height:2.15;text-align:justify"></div>
+    </div>
     <div class="dots" id="dots">${s.ayahs.map((a, i) => `<i data-d="${i}"></i>`).join('')}</div>
     <div class="row">
       <button class="round" id="prev" aria-label="السابقة">⏭</button>
@@ -423,6 +445,66 @@ function playerHTML() {
     <div class="turnbanner" id="banner"><div><span class="mic">🎤</span>دورك الآن… اقرأ الآية</div></div>
   </div>
   <p class="hint">${isRepeat ? 'اسمع الآية، ثم اقرأها في وقت الترديد، ثم اسمعها مرة أخرى' : 'اسمع الآية وتابع القراءة بعينك'}</p>`;
+}
+
+
+/* ---------- صفحة المصحف الكاملة (604 صفحات، مصحف المدينة) ----------
+   خريطة الصفحات: نطاقات الآيات لكل صفحة من بيانات AlQuran Cloud (quran-uthmani).
+   النص نفسه من بيانات التطبيق المحلية، فلا صور خارجية ولا حقوق نشر. */
+const MUSHAF_PAGES=[[[1,1,7]],[[2,1,5]],[[2,6,16]],[[2,17,24]],[[2,25,29]],[[2,30,37]],[[2,38,48]],[[2,49,57]],[[2,58,61]],[[2,62,69]],[[2,70,76]],[[2,77,83]],[[2,84,88]],[[2,89,93]],[[2,94,101]],[[2,102,105]],[[2,106,112]],[[2,113,119]],[[2,120,126]],[[2,127,134]],[[2,135,141]],[[2,142,145]],[[2,146,153]],[[2,154,163]],[[2,164,169]],[[2,170,176]],[[2,177,181]],[[2,182,186]],[[2,187,190]],[[2,191,196]],[[2,197,202]],[[2,203,210]],[[2,211,215]],[[2,216,219]],[[2,220,224]],[[2,225,230]],[[2,231,233]],[[2,234,237]],[[2,238,245]],[[2,246,248]],[[2,249,252]],[[2,253,256]],[[2,257,259]],[[2,260,264]],[[2,265,269]],[[2,270,274]],[[2,275,281]],[[2,282,282]],[[2,283,286]],[[3,1,9]],[[3,10,15]],[[3,16,22]],[[3,23,29]],[[3,30,37]],[[3,38,45]],[[3,46,52]],[[3,53,61]],[[3,62,70]],[[3,71,77]],[[3,78,83]],[[3,84,91]],[[3,92,100]],[[3,101,108]],[[3,109,115]],[[3,116,121]],[[3,122,132]],[[3,133,140]],[[3,141,148]],[[3,149,153]],[[3,154,157]],[[3,158,165]],[[3,166,173]],[[3,174,180]],[[3,181,186]],[[3,187,194]],[[3,195,200]],[[4,1,6]],[[4,7,11]],[[4,12,14]],[[4,15,19]],[[4,20,23]],[[4,24,26]],[[4,27,33]],[[4,34,37]],[[4,38,44]],[[4,45,51]],[[4,52,59]],[[4,60,65]],[[4,66,74]],[[4,75,79]],[[4,80,86]],[[4,87,91]],[[4,92,94]],[[4,95,101]],[[4,102,105]],[[4,106,113]],[[4,114,121]],[[4,122,127]],[[4,128,134]],[[4,135,140]],[[4,141,147]],[[4,148,154]],[[4,155,162]],[[4,163,170]],[[4,171,175]],[[4,176,176],[5,1,2]],[[5,3,5]],[[5,6,9]],[[5,10,13]],[[5,14,17]],[[5,18,23]],[[5,24,31]],[[5,32,36]],[[5,37,41]],[[5,42,45]],[[5,46,50]],[[5,51,57]],[[5,58,64]],[[5,65,70]],[[5,71,76]],[[5,77,82]],[[5,83,89]],[[5,90,95]],[[5,96,103]],[[5,104,108]],[[5,109,113]],[[5,114,120]],[[6,1,8]],[[6,9,18]],[[6,19,27]],[[6,28,35]],[[6,36,44]],[[6,45,52]],[[6,53,59]],[[6,60,68]],[[6,69,73]],[[6,74,81]],[[6,82,90]],[[6,91,94]],[[6,95,101]],[[6,102,110]],[[6,111,118]],[[6,119,124]],[[6,125,131]],[[6,132,137]],[[6,138,142]],[[6,143,146]],[[6,147,151]],[[6,152,157]],[[6,158,165]],[[7,1,11]],[[7,12,22]],[[7,23,30]],[[7,31,37]],[[7,38,43]],[[7,44,51]],[[7,52,57]],[[7,58,67]],[[7,68,73]],[[7,74,81]],[[7,82,87]],[[7,88,95]],[[7,96,104]],[[7,105,120]],[[7,121,130]],[[7,131,137]],[[7,138,143]],[[7,144,149]],[[7,150,155]],[[7,156,159]],[[7,160,163]],[[7,164,170]],[[7,171,178]],[[7,179,187]],[[7,188,195]],[[7,196,206]],[[8,1,8]],[[8,9,16]],[[8,17,25]],[[8,26,33]],[[8,34,40]],[[8,41,45]],[[8,46,52]],[[8,53,61]],[[8,62,69]],[[8,70,75]],[[9,1,6]],[[9,7,13]],[[9,14,20]],[[9,21,26]],[[9,27,31]],[[9,32,36]],[[9,37,40]],[[9,41,47]],[[9,48,54]],[[9,55,61]],[[9,62,68]],[[9,69,72]],[[9,73,79]],[[9,80,86]],[[9,87,93]],[[9,94,99]],[[9,100,106]],[[9,107,111]],[[9,112,117]],[[9,118,122]],[[9,123,129]],[[10,1,6]],[[10,7,14]],[[10,15,20]],[[10,21,25]],[[10,26,33]],[[10,34,42]],[[10,43,53]],[[10,54,61]],[[10,62,70]],[[10,71,78]],[[10,79,88]],[[10,89,97]],[[10,98,106]],[[10,107,109],[11,1,5]],[[11,6,12]],[[11,13,19]],[[11,20,28]],[[11,29,37]],[[11,38,45]],[[11,46,53]],[[11,54,62]],[[11,63,71]],[[11,72,81]],[[11,82,88]],[[11,89,97]],[[11,98,108]],[[11,109,117]],[[11,118,123],[12,1,4]],[[12,5,14]],[[12,15,22]],[[12,23,30]],[[12,31,37]],[[12,38,43]],[[12,44,52]],[[12,53,63]],[[12,64,69]],[[12,70,78]],[[12,79,86]],[[12,87,95]],[[12,96,103]],[[12,104,111]],[[13,1,5]],[[13,6,13]],[[13,14,18]],[[13,19,28]],[[13,29,34]],[[13,35,42]],[[13,43,43],[14,1,5]],[[14,6,10]],[[14,11,18]],[[14,19,24]],[[14,25,33]],[[14,34,42]],[[14,43,52]],[[15,1,15]],[[15,16,31]],[[15,32,51]],[[15,52,70]],[[15,71,90]],[[15,91,99],[16,1,6]],[[16,7,14]],[[16,15,26]],[[16,27,34]],[[16,35,42]],[[16,43,54]],[[16,55,64]],[[16,65,72]],[[16,73,79]],[[16,80,87]],[[16,88,93]],[[16,94,102]],[[16,103,110]],[[16,111,118]],[[16,119,128]],[[17,1,7]],[[17,8,17]],[[17,18,27]],[[17,28,38]],[[17,39,49]],[[17,50,58]],[[17,59,66]],[[17,67,75]],[[17,76,86]],[[17,87,96]],[[17,97,104]],[[17,105,111],[18,1,4]],[[18,5,15]],[[18,16,20]],[[18,21,27]],[[18,28,34]],[[18,35,45]],[[18,46,53]],[[18,54,61]],[[18,62,74]],[[18,75,83]],[[18,84,97]],[[18,98,110]],[[19,1,11]],[[19,12,25]],[[19,26,38]],[[19,39,51]],[[19,52,64]],[[19,65,76]],[[19,77,95]],[[19,96,98],[20,1,12]],[[20,13,37]],[[20,38,51]],[[20,52,64]],[[20,65,76]],[[20,77,87]],[[20,88,98]],[[20,99,113]],[[20,114,125]],[[20,126,135]],[[21,1,10]],[[21,11,24]],[[21,25,35]],[[21,36,44]],[[21,45,57]],[[21,58,72]],[[21,73,81]],[[21,82,90]],[[21,91,101]],[[21,102,112]],[[22,1,5]],[[22,6,15]],[[22,16,23]],[[22,24,30]],[[22,31,38]],[[22,39,46]],[[22,47,55]],[[22,56,64]],[[22,65,72]],[[22,73,78]],[[23,1,17]],[[23,18,27]],[[23,28,42]],[[23,43,59]],[[23,60,74]],[[23,75,89]],[[23,90,104]],[[23,105,118]],[[24,1,10]],[[24,11,20]],[[24,21,27]],[[24,28,31]],[[24,32,36]],[[24,37,43]],[[24,44,53]],[[24,54,58]],[[24,59,61]],[[24,62,64],[25,1,2]],[[25,3,11]],[[25,12,20]],[[25,21,32]],[[25,33,43]],[[25,44,55]],[[25,56,67]],[[25,68,77]],[[26,1,19]],[[26,20,39]],[[26,40,60]],[[26,61,83]],[[26,84,111]],[[26,112,136]],[[26,137,159]],[[26,160,183]],[[26,184,206]],[[26,207,227]],[[27,1,13]],[[27,14,22]],[[27,23,35]],[[27,36,44]],[[27,45,55]],[[27,56,63]],[[27,64,76]],[[27,77,88]],[[27,89,93],[28,1,5]],[[28,6,13]],[[28,14,21]],[[28,22,28]],[[28,29,35]],[[28,36,43]],[[28,44,50]],[[28,51,59]],[[28,60,70]],[[28,71,77]],[[28,78,84]],[[28,85,88],[29,1,6]],[[29,7,14]],[[29,15,23]],[[29,24,30]],[[29,31,38]],[[29,39,45]],[[29,46,52]],[[29,53,63]],[[29,64,69],[30,1,5]],[[30,6,15]],[[30,16,24]],[[30,25,32]],[[30,33,41]],[[30,42,50]],[[30,51,60]],[[31,1,11]],[[31,12,19]],[[31,20,28]],[[31,29,34]],[[32,1,11]],[[32,12,20]],[[32,21,30]],[[33,1,6]],[[33,7,15]],[[33,16,22]],[[33,23,30]],[[33,31,35]],[[33,36,43]],[[33,44,50]],[[33,51,54]],[[33,55,62]],[[33,63,73]],[[34,1,7]],[[34,8,14]],[[34,15,22]],[[34,23,31]],[[34,32,39]],[[34,40,48]],[[34,49,54],[35,1,3]],[[35,4,11]],[[35,12,18]],[[35,19,30]],[[35,31,38]],[[35,39,44]],[[35,45,45],[36,1,12]],[[36,13,27]],[[36,28,40]],[[36,41,54]],[[36,55,70]],[[36,71,83]],[[37,1,24]],[[37,25,51]],[[37,52,76]],[[37,77,102]],[[37,103,126]],[[37,127,153]],[[37,154,182]],[[38,1,16]],[[38,17,26]],[[38,27,42]],[[38,43,61]],[[38,62,83]],[[38,84,88],[39,1,5]],[[39,6,10]],[[39,11,21]],[[39,22,31]],[[39,32,40]],[[39,41,47]],[[39,48,56]],[[39,57,67]],[[39,68,74]],[[39,75,75],[40,1,7]],[[40,8,16]],[[40,17,25]],[[40,26,33]],[[40,34,40]],[[40,41,49]],[[40,50,58]],[[40,59,66]],[[40,67,77]],[[40,78,85]],[[41,1,11]],[[41,12,20]],[[41,21,29]],[[41,30,38]],[[41,39,46]],[[41,47,54]],[[42,1,10]],[[42,11,15]],[[42,16,22]],[[42,23,31]],[[42,32,44]],[[42,45,51]],[[42,52,53],[43,1,10]],[[43,11,22]],[[43,23,33]],[[43,34,47]],[[43,48,60]],[[43,61,73]],[[43,74,89]],[[44,1,18]],[[44,19,39]],[[44,40,59]],[[45,1,13]],[[45,14,22]],[[45,23,32]],[[45,33,37],[46,1,5]],[[46,6,14]],[[46,15,20]],[[46,21,28]],[[46,29,35]],[[47,1,11]],[[47,12,19]],[[47,20,29]],[[47,30,38]],[[48,1,9]],[[48,10,15]],[[48,16,23]],[[48,24,28]],[[48,29,29],[49,1,4]],[[49,5,11]],[[49,12,18]],[[50,1,15]],[[50,16,35]],[[50,36,45],[51,1,6]],[[51,7,30]],[[51,31,51]],[[51,52,60],[52,1,14]],[[52,15,31]],[[52,32,49]],[[53,1,26]],[[53,27,44]],[[53,45,62],[54,1,6]],[[54,7,27]],[[54,28,49]],[[54,50,55],[55,1,16]],[[55,17,40]],[[55,41,67]],[[55,68,78],[56,1,16]],[[56,17,50]],[[56,51,76]],[[56,77,96],[57,1,3]],[[57,4,11]],[[57,12,18]],[[57,19,24]],[[57,25,29]],[[58,1,6]],[[58,7,11]],[[58,12,21]],[[58,22,22],[59,1,3]],[[59,4,9]],[[59,10,16]],[[59,17,24]],[[60,1,5]],[[60,6,11]],[[60,12,13],[61,1,5]],[[61,6,14]],[[62,1,8]],[[62,9,11],[63,1,4]],[[63,5,11]],[[64,1,9]],[[64,10,18]],[[65,1,5]],[[65,6,12]],[[66,1,7]],[[66,8,12]],[[67,1,12]],[[67,13,26]],[[67,27,30],[68,1,15]],[[68,16,42]],[[68,43,52],[69,1,8]],[[69,9,34]],[[69,35,52],[70,1,10]],[[70,11,39]],[[70,40,44],[71,1,10]],[[71,11,28]],[[72,1,13]],[[72,14,28]],[[73,1,19]],[[73,20,20],[74,1,17]],[[74,18,47]],[[74,48,56],[75,1,19]],[[75,20,40],[76,1,5]],[[76,6,25]],[[76,26,31],[77,1,19]],[[77,20,50]],[[78,1,30]],[[78,31,40],[79,1,15]],[[79,16,46]],[[80,1,42]],[[81,1,29]],[[82,1,19],[83,1,6]],[[83,7,34]],[[83,35,36],[84,1,25]],[[85,1,22]],[[86,1,17],[87,1,15]],[[87,16,19],[88,1,26]],[[89,1,23]],[[89,24,30],[90,1,20]],[[91,1,15],[92,1,14]],[[92,15,21],[93,1,11],[94,1,8]],[[95,1,8],[96,1,19]],[[97,1,5],[98,1,7]],[[98,8,8],[99,1,8],[100,1,9]],[[100,10,11],[101,1,11],[102,1,8]],[[103,1,3],[104,1,9],[105,1,5]],[[106,1,4],[107,1,7],[108,1,3]],[[109,1,6],[110,1,3],[111,1,5]],[[112,1,4],[113,1,5],[114,1,6]]];
+const SURAH_NAMES=["ٱلْفَاتِحَةِ", "البَقَرَةِ", "آلِ عِمۡرَانَ", "النِّسَاءِ", "المَائـِدَةِ", "الأَنۡعَامِ", "الأَعۡرَافِ", "الأَنفَالِ", "التَّوۡبَةِ", "يُونُسَ", "هُودٍ", "يُوسُفَ", "الرَّعۡدِ", "إِبۡرَاهِيمَ", "الحِجۡرِ", "النَّحۡلِ", "الإِسۡرَاءِ", "الكَهۡفِ", "مَرۡيَمَ", "طه", "الأَنبِيَاءِ", "الحَجِّ", "المُؤۡمِنُونَ", "النُّورِ", "الفُرۡقَانِ", "الشُّعَرَاءِ", "النَّمۡلِ", "القَصَصِ", "العَنكَبُوتِ", "الرُّومِ", "لُقۡمَانَ", "السَّجۡدَةِ", "الأَحۡزَابِ", "سَبَإٍ", "فَاطِرٍ", "يسٓ", "الصَّافَّاتِ", "صٓ", "الزُّمَرِ", "غَافِرٍ", "فُصِّلَتۡ", "الشُّورَىٰ", "الزُّخۡرُفِ", "الدُّخَانِ", "الجَاثِيَةِ", "الأَحۡقَافِ", "مُحَمَّدٍ", "الفَتۡحِ", "الحُجُرَاتِ", "قٓ", "الذَّارِيَاتِ", "الطُّورِ", "النَّجۡمِ", "القَمَرِ", "الرَّحۡمَٰن", "الوَاقِعَةِ", "الحَدِيدِ", "المُجَادلَةِ", "الحَشۡرِ", "المُمۡتَحنَةِ", "الصَّفِّ", "الجُمُعَةِ", "المُنَافِقُونَ", "التَّغَابُنِ", "الطَّلَاقِ", "التَّحۡرِيمِ", "المُلۡكِ", "القَلَمِ", "الحَاقَّةِ", "المَعَارِجِ", "نُوحٍ", "الجِنِّ", "المُزَّمِّلِ", "المُدَّثِّرِ", "القِيَامَةِ", "الإِنسَانِ", "المُرۡسَلَاتِ", "النَّبَإِ", "النَّازِعَاتِ", "عَبَسَ", "التَّكۡوِيرِ", "الانفِطَارِ", "المُطَفِّفِينَ", "الانشِقَاقِ", "البُرُوجِ", "الطَّارِقِ", "الأَعۡلَىٰ", "الغَاشِيَةِ", "الفَجۡرِ", "البَلَدِ", "الشَّمۡسِ", "اللَّيۡلِ", "الضُّحَىٰ", "الشَّرۡحِ", "التِّينِ", "العَلَقِ", "القَدۡرِ", "البَيِّنَةِ", "الزَّلۡزَلَةِ", "العَادِيَاتِ", "القَارِعَةِ", "التَّكَاثُرِ", "العَصۡرِ", "الهُمَزَةِ", "الفِيلِ", "قُرَيۡشٍ", "المَاعُونِ", "الكَوۡثَرِ", "الكَافِرُونَ", "النَّصۡرِ", "المَسَدِ", "الإِخۡلَاصِ", "الفَلَقِ", "النَّاسِ"];
+let mushafView=localStorage.getItem('qk.mushafView')==='1';
+let mushafPage=Math.min(604,Math.max(1,parseInt(localStorage.getItem('qk.mushafPage')||'1',10)||1));
+function pageOfAyah(surahN,ayahI){for(let p=0;p<604;p++)for(const r of MUSHAF_PAGES[p])if(r[0]===surahN&&ayahI>=r[1]&&ayahI<=r[2])return p+1;return 1;}
+async function sectionData(id){
+  if(state.dataBySection[id])return state.dataBySection[id];
+  const sec=sectionById(id);const r=await fetch(sec.file,{cache:'force-cache'});
+  if(!r.ok)throw new Error(sec.file);
+  const d=await r.json();state.dataBySection[id]=d;return d;
+}
+async function mushafPageHTML(page){
+  let html='';
+  for(const r of MUSHAF_PAGES[page-1]){
+    const d=await sectionData(sectionOfSurah(r[0]));
+    const surah=d.surahs.find(x=>x.n===r[0]);if(!surah)continue;
+    if(r[1]===1){
+      html+=`<div style="text-align:center;background:#1a237e;color:#ffd54f;border-radius:10px;padding:6px;margin:14px 0 8px;font-weight:700">سورة ${esc(SURAH_NAMES[r[0]-1])}</div>`;
+      if(r[0]!==1&&r[0]!==9)html+=`<div style="text-align:center;margin:6px 0">${esc(d.basmala||'')}</div>`;
+    }
+    for(let i=r[1];i<=r[2];i++){
+      const a=surah.ayahs.find(x=>x.i===i);if(!a)continue;
+      const cur=(state.surah&&state.surah.n===r[0]&&state.surah.ayahs[nowIdx]&&state.surah.ayahs[nowIdx].i===i);
+      html+=`<span data-mayah="${r[0]}:${i}" style="${cur?'background:#fff59d;border-radius:6px;':''}">${esc(a.text)} <span style="color:#b8860b">﴿${i}﴾</span> </span>`;
+    }
+  }
+  return html;
+}
+async function renderMushafPage(){
+  const box=$('#mushafBox');if(!box)return;
+  box.style.display=mushafView?'block':'none';
+  const pt=$('#ptxt');if(pt)pt.style.display=mushafView?'none':'';
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',(b.dataset.view==='mushaf')===mushafView));
+  if(!mushafView)return;
+  const lbl=$('#mushafLbl');if(lbl)lbl.textContent='صفحة '+mushafPage+' من 604';
+  const body=$('#mushafBody');if(body)body.innerHTML='جارٍ تحميل الصفحة…';
+  try{const html=await mushafPageHTML(mushafPage);if(body&&mushafView)body.innerHTML=html;}
+  catch(e){if(body)body.textContent='تعذّر تحميل الصفحة، تحقق من الاتصال';}
+  const pv=$('#mushafPrev'),nx=$('#mushafNext');
+  if(pv)pv.disabled=mushafPage<=1;if(nx)nx.disabled=mushafPage>=604;
+}
+async function gotoMushafPage(page){
+  mushafPage=Math.min(604,Math.max(1,page));
+  try{localStorage.setItem('qk.mushafPage',String(mushafPage));}catch(e){}
+  const r=MUSHAF_PAGES[mushafPage-1][0];
+  stopAll();
+  if(!state.surah||state.surah.n!==r[0]){
+    try{await loadSection(sectionOfSurah(r[0]));}catch(e){toast('تعذّر تحميل السورة، تحقق من الاتصال');return;}
+    openSurah(r[0],'listen',r[1]);
+  }else{
+    const idx=state.surah.ayahs.findIndex(a=>a.i===r[1]);
+    if(idx>=0)setNow(idx);
+  }
+  renderMushafPage();
 }
 
 /* ---------- كتابة ---------- */
@@ -526,6 +608,16 @@ function bindPane() {
     });
     if (!state.focusAyah || state.focusAyah.surah !== s.n) nowIdx = 0;
     $('#playBtn').onclick = togglePlay;
+    pane.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+      mushafView=b.dataset.view==='mushaf';
+      try{localStorage.setItem('qk.mushafView',mushafView?'1':'0');}catch(e){}
+      if(mushafView){const a=s.ayahs[nowIdx];if(a)mushafPage=pageOfAyah(s.n,a.i);}
+      renderMushafPage();
+    });
+    const mp=$('#mushafPrev'),mn=$('#mushafNext');
+    if(mp)mp.onclick=()=>gotoMushafPage(mushafPage-1);
+    if(mn)mn.onclick=()=>gotoMushafPage(mushafPage+1);
+    if(mushafView){const a=s.ayahs[nowIdx];if(a)mushafPage=pageOfAyah(s.n,a.i);renderMushafPage();}
     $('#prev').onclick = () => { stopAll(); setNow(Math.max(0, nowIdx - 1)); };
     $('#next').onclick = () => { stopAll(); setNow(Math.min(s.ayahs.length - 1, nowIdx + 1)); };
     $('#dl').onclick = downloadSurah;
@@ -691,6 +783,7 @@ function setNow(i) {
     $('#pmeta').textContent = `الآية ${a.i} من ${s.ayahs.length}`;
     $('#dots')?.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k <= i));
   }
+  if(mushafView&&a){const pg=pageOfAyah(s.n,a.i);if(pg!==mushafPage){mushafPage=pg;try{localStorage.setItem('qk.mushafPage',String(pg));}catch(e){}}renderMushafPage();}
 }
 
 const timingsCache = {};
@@ -708,7 +801,7 @@ async function getAyahTiming(ayah, surahN) {
 }
 let segmentMonitor = null, segmentTimeout = null, segmentFinish = null;
 function clearSegmentMonitor() { if (segmentMonitor) { clearInterval(segmentMonitor); segmentMonitor = null; } if (segmentTimeout) { clearTimeout(segmentTimeout); segmentTimeout = null; } }
-async function playSegment(ayah, surahN) {
+async function playSegment(ayah, surahN, gen) {
   const t = await getAyahTiming(ayah, surahN);
   const url = audioUrl(ayah, surahN);
   if (audio.dataset.src !== url) { audio.src = url; audio.dataset.src = url; }
@@ -720,6 +813,7 @@ async function playSegment(ayah, surahN) {
     audio.addEventListener('loadedmetadata', ok); audio.addEventListener('error', bad);
     setTimeout(bad, 20000);
   });
+  if(gen!==undefined&&gen!==audioGen)return;
   try { audio.currentTime = t.start; } catch (e) { /* يُعاد المحاولة عند التشغيل */ }
   await audio.play();
   return new Promise(resolve => {
@@ -738,11 +832,13 @@ async function ayahFallback(ayah, surahN) {
   try { return (await getAyahTiming(ayah, surahN)).fallback; } catch (e) { return false; }
 }
 function playSingle(ayah, surahN) {
+  const gen=claimAudio('recitation');
   saveLastAyah(surahN, ayah.i);
   if (!reciterAvailable(surahN)) noteReciterFallback(surahN);
   if (usesSurahAudio(surahN)) {
     return ayahFallback(ayah, surahN).then(fb => {
-      if (!fb) return playSegment(ayah, surahN);
+      if(gen!==audioGen)return;
+      if (!fb) return playSegment(ayah, surahN, gen);
       toast('هذه الآية بصوت المنشاوي، غير موجودة بصوت رفعت', 2200);
       audio.src = minshawiUrl(ayah); audio.dataset.src = audio.src;
       audio.playbackRate = state.speed;
@@ -838,6 +934,7 @@ function prefetch(i) {
 
 function togglePlay() {
   if (playing) { stopAll(); return; }
+  claimAudio('recitation');
   runSequence(nowIdx);
 }
 
@@ -1774,6 +1871,7 @@ function adhanState(){
 function saveAdhan(a){try{localStorage.setItem('qk.adhan',JSON.stringify(a));}catch(e){}}
 const adhanAudio=new Audio();adhanAudio.preload='auto';
 function startAdhan(m,mode){
+  claimAudio('adhan');
   adhanAudio.ontimeupdate=null;
   adhanAudio.src=m.url;adhanAudio.currentTime=0;
   if(mode==='takbir'){const limit=m.takbir||15;
@@ -2012,13 +2110,14 @@ function playUrls(urls,repeats,done){
   next();
 }
 function playDhikr(a,single){
-  stopAll();
+  claimAudio('adhkar');
   app.querySelectorAll('.dhikr').forEach(x=>x.classList.remove('playing'));
   const card=$('#dh-'+a.id);if(card){card.classList.add('playing');card.scrollIntoView({behavior:'smooth',block:'center'});}
   const reps=single?Math.min(a.count,3):Math.min(a.count,3);
   playUrls(dhikrAudioUrls(a),reps,()=>{if(card)card.classList.remove('playing');});
 }
 function playAdhkarList(list,i){
+  if(i===0)claimAudio('adhkar');
   if(i>=list.length){toast('تقبل الله — أتممت الأذكار 🤲',3000);return;}
   const a=list[i];
   app.querySelectorAll('.dhikr').forEach(x=>x.classList.remove('playing'));
@@ -2053,8 +2152,8 @@ function radioUrls(st){
 function playRadio(id){
   const st=radioStationById(id||radioStation); radioStation=st.id;
   try{localStorage.setItem('qk.radio',st.id);}catch(e){}
-  stopAll();
-  radioUrlIdx=0; tryRadioUrl(st);
+  const gen=claimAudio('radio');
+  radioUrlIdx=0; tryRadioUrl(st,gen);
   if('mediaSession' in navigator){
     try{
       navigator.mediaSession.metadata=new MediaMetadata({title:st.name,artist:'بث مباشر',album:'أهل الذكر'});
@@ -2064,15 +2163,17 @@ function playRadio(id){
     }catch(e){}
   }
 }
-function tryRadioUrl(st){
+function tryRadioUrl(st,gen){
   const urls=radioUrls(st);
+  if(gen!==undefined&&gen!==audioGen)return;
   if(radioUrlIdx>=urls.length){radioPlaying=false;toast('تعذّر تشغيل الإذاعة، تحقق من الاتصال');updateRadioUI();return;}
   radioAudio.src=urls[radioUrlIdx];
-  radioAudio.onerror=()=>{radioUrlIdx++;tryRadioUrl(st);};
-  radioAudio.play().then(()=>{radioPlaying=true;updateRadioUI();})
-    .catch(()=>{radioUrlIdx++;tryRadioUrl(st);});
+  radioAudio.onerror=()=>{if(gen!==undefined&&gen!==audioGen)return;radioUrlIdx++;tryRadioUrl(st,gen);};
+  radioAudio.play().then(()=>{if(gen!==undefined&&gen!==audioGen){radioAudio.pause();return;}radioPlaying=true;updateRadioUI();})
+    .catch(()=>{if(gen!==undefined&&gen!==audioGen)return;radioUrlIdx++;tryRadioUrl(st,gen);});
 }
 function stopRadio(){
+  audioGen++;
   radioPlaying=false; radioAudio.onerror=null;
   try{radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();}catch(e){}
   updateRadioUI();
@@ -2422,7 +2523,7 @@ async function loadHadith(){
 }
 function speakAr(text){
   if(!window.speechSynthesis){toast('الصوت غير متاح في هذا المتصفح');return;}
-  speechSynthesis.cancel();
+  claimAudio('speech');
   const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=0.85;
   const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('ar'));if(v)u.voice=v;
   speechSynthesis.speak(u);
