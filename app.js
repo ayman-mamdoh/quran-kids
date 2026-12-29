@@ -2129,16 +2129,16 @@ function stopAdhkarAudio(){adhkarQueue=[];try{adhkarAudio.pause();adhkarAudio.re
 
 
 /* ---------------- إذاعة القرآن الكريم — بث مباشر ----------------
-   القاهرة والسعودية وسلطنة عُمان، مع بدائل تلقائية إذا تعذّر البث الأول.
+   القاهرة والسعودية وسلطنة عُمان — بث كل إذاعة الرسمي فقط، بلا بدائل خاصة متنكرة.
    الصوت في عنصر مستقل يبقى يعمل أثناء التنقل داخل التطبيق وفي الخلفية
    ما دام التطبيق مفتوحًا؛ ومن الويدجت يعمل أصلًا في الخلفية بالكامل. */
 const RADIO_STATIONS=[
  {id:'cairo',name:'إذاعة القرآن الكريم من القاهرة',place:'القاهرة · مصر',ic:'🇪🇬',
-  urls:['https://stream.radiojar.com/8s5u5tpdtwzuv','https://radio.xecod.com/station/quran-cairo','https://awwabradio.com/cairo']},
+  urls:['https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8','https://radio.xecod.com/station/quran-cairo']},
  {id:'saudi',name:'إذاعة القرآن الكريم من السعودية',place:'الرياض · السعودية',ic:'🇸🇦',
-  urls:['https://icecast.saudiatv.sa/Quran','https://radio.trtel.vip/','https://awwabradio.com/makkah']},
+  urls:['https://icecast.saudiatv.sa/Quran']},
  {id:'oman',name:'إذاعة القرآن الكريم من سلطنة عُمان',place:'مسقط · سلطنة عُمان',ic:'🇴🇲',
-  urls:['https://partwota.cdn.mgmlcdn.com/quranrdoorg/quranrdo.stream_aac/chunklist.m3u8','https://awwabradio.com/muscat']}
+  urls:['https://partwota.cdn.mgmlcdn.com/quranrdoorg/quranrdo.stream_aac/chunklist.m3u8']}
 ];
 const radioAudio=new Audio(); radioAudio.preload='none';
 /* داخل تطبيق أندرويد الإذاعة واحدة: خدمة الودجت نفسها تشغّل إذاعة التطبيق،
@@ -2156,9 +2156,7 @@ function syncNativeRadio(){
 if(nativeRadio)setInterval(syncNativeRadio,2000);
 function radioStationById(id){return RADIO_STATIONS.find(x=>x.id===id)||RADIO_STATIONS[0];}
 function radioUrls(st){
-  // HLS (عُمان) يعمل أصلًا في سفاري وبعض المتصفحات؛ غيرها يبدأ بالبديل MP3
-  const hlsOk=!!radioAudio.canPlayType('application/vnd.apple.mpegurl');
-  return st.urls.filter(u=>hlsOk||!u.endsWith('.m3u8'));
+  return st.urls;
 }
 function playRadio(id){
   const st=radioStationById(id||radioStation); radioStation=st.id;
@@ -2184,6 +2182,7 @@ function tryRadioUrl(st,gen){
   radioAudio.play().then(()=>{if(gen!==undefined&&gen!==audioGen){radioAudio.pause();return;}radioPlaying=true;updateRadioUI();})
     .catch(()=>{if(gen!==undefined&&gen!==audioGen)return;radioUrlIdx++;tryRadioUrl(st,gen);});
 }
+window.__stopWebAudioOnly=function(){audioGen++;try{stopAll();}catch(e){}try{radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();}catch(e){}try{stopAdhanAudio();}catch(e){}try{stopAdhkarAudio();}catch(e){}try{speechSynthesis.cancel();}catch(e){}radioPlaying=false;try{updateRadioUI();}catch(e){}};
 function stopRadio(){
   audioGen++;
   if(nativeRadio){try{AhlDhikr.stopRadio();}catch(e){}}
@@ -2210,7 +2209,7 @@ function renderRadio(){
     <div class="radio-meta"><div class="radio-name">${esc(st.name)}</div><div class="radio-place">${esc(st.place)} · بث مباشر</div></div>
     <button class="bigbtn small radio-btn" data-radio-btn="${st.id}">▶ استمع مباشرة</button>
   </div>`).join('')}
-  <p class="hint">البث من إذاعات القاهرة والسعودية وسلطنة عُمان عبر الإنترنت، ويحتاج اتصالًا. إذا تعذّر مصدر انتقل التطبيق تلقائيًا إلى بديل. إذاعة التطبيق والودجت واحدة بنفس المحطة المختارة، وتعمل في الخلفية حتى بعد إغلاق التطبيق، ومن إشعارها تبدّل المحطة أو توقفها.</p>`;
+  <p class="hint">البث من إذاعات القاهرة والسعودية وسلطنة عُمان عبر الإنترنت، ويحتاج اتصالًا. إذاعة التطبيق والودجت واحدة بنفس المحطة المختارة، وتعمل في الخلفية حتى بعد إغلاق التطبيق، ومن إشعارها تبدّل المحطة أو توقفها.</p>`;
   $('#radioBack').onclick=()=>renderHome();
   app.querySelectorAll('[data-radio-btn]').forEach(b=>b.onclick=()=>{
     if(radioPlaying&&radioStation===b.dataset.radioBtn)stopRadio();else playRadio(b.dataset.radioBtn);
