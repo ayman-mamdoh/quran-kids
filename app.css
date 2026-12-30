@@ -525,3 +525,20 @@ body.dark .radio-place{color:#9fc3dd}
 body.dark .home-search input{background:#16283c;border-color:#24425e;color:#e8f1f8}
 body.dark .view-toggle{background:#16283c;border-color:#24425e}
 body.dark .search-examples button{background:#16283c;border-color:#24425e;color:#bfe3ff}
+
+/* اقتراحات البحث الفورية */
+.home-search-wrap,.search-wrap{position:relative}
+.sugg-box{display:none;position:absolute;inset-inline:0;top:100%;z-index:60;background:#fff;border:2px solid #b3d9f2;border-radius:16px;box-shadow:0 12px 28px rgba(2,80,120,.22);overflow:hidden;margin-top:6px;max-height:62vh;overflow-y:auto}
+.sugg-box.on{display:block}
+.sugg-item{display:flex;flex-direction:column;gap:2px;width:100%;text-align:right;background:#fff;border:0;border-bottom:1px solid #e3f2fd;padding:12px 16px;font-family:inherit;cursor:pointer;color:var(--ink)}
+.sugg-item:last-child{border-bottom:0}
+.sugg-item:active,.sugg-item:hover{background:#eef8ff}
+.sugg-item b{font-size:17px;color:#1565c0}
+.sugg-item span{font-size:13px;font-weight:700;color:#4a6a86}
+.sugg-empty{padding:14px 16px;font-weight:800;color:#4a6a86}
+.did-you-mean{font-size:16px}
+.mean-chip{border:2px solid #ffb300;background:#fff8e1;color:#e65100;border-radius:999px;padding:5px 16px;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer}
+body.dark .sugg-box{background:#16283c;border-color:#24425e}
+body.dark .sugg-item{background:#16283c;border-bottom-color:#24425e}
+body.dark .sugg-item b{color:#bfe3ff}
+body.dark .sugg-item span{color:#9fc3dd}

@@ -249,10 +249,13 @@ function renderHome() {
     <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
+  <div class="home-search-wrap">
   <div class="home-search" role="search">
     <input id="homeQuranSearch" type="search" enterkeyhint="search" autocomplete="off"
       placeholder="🔍 ابحث عن سورة أو آية أو جزء… مثال: الكهف، البقرة 255، الجزء 30">
     <button id="homeQuranSearchBtn" type="button">بحث</button>
+  </div>
+  <div class="sugg-box" id="homeSugg"></div>
   </div>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
   <div class="icon-row">
@@ -299,6 +302,8 @@ function renderHome() {
   const runHomeSearch = () => renderSearch('search', hsInp ? hsInp.value.trim() : '');
   if (hsBtn) hsBtn.onclick = runHomeSearch;
   if (hsInp) hsInp.onkeydown = e => { if (e.key === 'Enter') runHomeSearch(); };
+  attachSuggestions(hsInp, $('#homeSugg'), act => pickSuggestion(act, q => renderSearch('search', q)));
+  ensureWordIndex();
   app.querySelectorAll('[data-feat]').forEach(b => b.onclick = () => openFeature(b.dataset.feat));
   setTimeout(fillTodayStrip, 0);
 }
@@ -2586,7 +2591,136 @@ async function gotoAyah(surahN,ayahI){
 }
 const JUZ_STARTS=[[1,1,'الم'],[2,142,'سيقول'],[2,253,'تلك الرسل'],[3,93,'لن تنالوا'],[4,24,'والمحصنات'],[4,148,'لا يحب الله'],[5,82,'وإذا سمعوا'],[6,111,'ولو أننا'],[7,88,'قال الملأ'],[8,41,'واعلموا'],[9,93,'يعتذرون'],[11,6,'وما من دابة'],[12,53,'وما أبرئ'],[15,1,'ربما'],[17,1,'سبحان الذي'],[18,75,'قال ألم'],[21,1,'اقترب للناس'],[23,1,'قد أفلح'],[25,21,'وقال الذين'],[27,56,'أمن خلق'],[29,46,'اتل ما أوحي'],[33,31,'ومن يقنت'],[36,28,'وما لي'],[39,32,'فمن أظلم'],[41,47,'إليه يرد'],[46,1,'حم'],[51,31,'قال فما خطبكم'],[58,1,'قد سمع الله'],[67,1,'تبارك الذي'],[78,1,'عمّ يتساءلون']];
 function normDigits(s){return (s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}
-function normSearch(s){return normAr(normDigits(s)).replace(/[ًٌٍَُِّْٰ]/g,'').replace(/[^\u0621-\u064A0-9: ]/g,' ').replace(/\s+/g,' ').trim();}
+function normSearch(s){return normAr(normDigits(s).replace(/\u0670/g,'ا').replace(/\u0640/g,'').replace(/[\u0653-\u0655\u0674\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g,'')).replace(/[ًٌٍَُِّْ]/g,'').replace(/[^\u0621-\u064A0-9: ]/g,' ').replace(/يي+/g,'ي').replace(/اا+/g,'ا').replace(/\s+/g,' ').trim();}
+
+/* ---------- بحث ذكي: اقتراحات فورية وتصحيح أخطاء الكتابة ---------- */
+const QK_SURAH_NAMES=['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبإ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الإنفطار','المطففين','الإنشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+const SURAH_ALIASES={'ام الكتاب':1,'السبع المثاني':1,'ياسين':36,'قلب القران':36,'تبارك':67,'قل هو الله':112,'قل هو الله احد':112,'المعوذتين':113,'بني اسرائيل':17,'الدهر':76,'القتال':47,'براءه':9,'براءة':9,'المصابيح':41,'فصلت':41,'المؤمن':40,'غافر':40,'الشريعة':45,'الاحقاف':46};
+const CONFUSE=['سصث','تط','ذزظ','حخ','عغ','دض','قك','جش','بتني','اه','وي'];
+function subCost(a,b){if(a===b)return 0;for(const g of CONFUSE)if(g.includes(a)&&g.includes(b))return 0.4;return 1;}
+function editDist(a,b){
+  const n=a.length,m=b.length;if(Math.abs(n-m)>3)return 99;
+  let prev=[],cur=[];
+  for(let j=0;j<=m;j++)prev[j]=j;
+  for(let i=1;i<=n;i++){cur[0]=i;
+    for(let j=1;j<=m;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+subCost(a[i-1],b[j-1]));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])cur[j]=Math.min(cur[j],prev[j-2]+0.6);
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[m];
+}
+function stripAl(w){return w.startsWith('ال')&&w.length>3?w.slice(2):w;}
+function fuzzyThreshold(len){return len<=3?1:len<=5?1.4:len<=7?2:2.6;}
+/* درجة قرب كلمة مكتوبة من كلمة مرشحة: 0 = تطابق، الأصغر أقرب، 99 = بعيد */
+function wordScore(q,c){
+  if(!q||!c)return 99;
+  if(q===c)return 0;
+  const qs=stripAl(q),cs=stripAl(c);
+  if(qs===cs)return 0.1;
+  if(cs.startsWith(qs)&&qs.length>=2)return 0.3+(cs.length-qs.length)*0.05;
+  if(qs.startsWith(cs)&&cs.length>=3)return 0.5+(qs.length-cs.length)*0.1;
+  if(cs.includes(qs)&&qs.length>=3)return 0.8;
+  const d=Math.min(editDist(qs,cs),editDist(q,c));
+  return d<=fuzzyThreshold(Math.max(qs.length,cs.length))?1+d:99;
+}
+let wordIndexCache=null,wordIndexPromise=null;
+function buildWordIndex(surahs){
+  if(wordIndexCache)return wordIndexCache;
+  const map=new Map();
+  for(const s of surahs)for(const a of s.ayahs){
+    a._norm=a._norm||normSearch(a.text);
+    for(const w of a._norm.split(' ')){
+      if(w.length<3||/^\d+$/.test(w))continue;
+      let e=map.get(w);if(!e){e={w:w,count:0,refs:[]};map.set(w,e);}
+      e.count++;if(e.refs.length<40&&!e.refs.some(r=>r[0]===s.n&&r[1]===a.i))e.refs.push([s.n,a.i]);
+    }
+  }
+  wordIndexCache=[...map.values()];return wordIndexCache;
+}
+function ensureWordIndex(){
+  if(wordIndexCache)return Promise.resolve(wordIndexCache);
+  if(!wordIndexPromise)wordIndexPromise=loadAllSurahs().then(buildWordIndex).catch(()=>null);
+  return wordIndexPromise;
+}
+const PRETTY_WORD={'الصلواه':'الصلاة','صلواه':'صلاة','الزكواه':'الزكاة','زكواه':'زكاة','الحيواه':'الحياة','حيواه':'حياة','المشكواه':'المشكاة','الربوا':'الربا','الغدواه':'الغداة','السيات':'السيئات','سياته':'سيئاته','سياتهم':'سيئاتهم','سياتكم':'سيئاتكم','سياتنا':'سيئاتنا'};
+function displayWord(w){return PRETTY_WORD[w]||w;}
+/* اقتراحات فورية: سور وأجزاء وكلمات من المصحف، مع تصحيح الخطأ */
+async function searchSuggestions(raw){
+  const q=normSearch(raw);if(q.length<2)return[];
+  const out=[],seen=new Set();
+  const push=(label,sub,act,score)=>{const k=label+act;if(seen.has(k))return;seen.add(k);out.push({label,sub,act,score});};
+  const qSurah=q.replace(/^(سورة|سوره)\s+/,'').replace(/\s+\d{1,3}$/,'').trim();
+  const ayahTail=(q.match(/(\d{1,3})$/)||[])[1];
+  const aliasN=SURAH_ALIASES[qSurah]||SURAH_ALIASES[Object.keys(SURAH_ALIASES).find(k=>normSearch(k)===qSurah)];
+  if(aliasN){const n=aliasN;push('سورة '+QK_SURAH_NAMES[n-1],'السورة '+n,'goto:'+n+':1',0);}
+  QK_SURAH_NAMES.forEach((name,i)=>{
+    const sc=wordScore(qSurah,normSearch(name));
+    if(sc<99)push('سورة '+name+(ayahTail&&+ayahTail>1?' — الآية '+ayahTail:''),'السورة '+(i+1),'goto:'+(i+1)+':'+(ayahTail||1),sc);
+  });
+  const juzQ=q.replace(/^(الجزء|جزء)\s*/,'');
+  if(/جزء|الجزء/.test(q)||['عم','تبارك','قد سمع'].includes(q)){
+    JUZ_STARTS.forEach((j,i)=>{const sc=juzQ?wordScore(juzQ,normSearch(j[2])):0.5;
+      if(sc<99||String(i+1)===juzQ)push('الجزء '+(i+1)+' — '+j[2],'يبدأ من سورة '+QK_SURAH_NAMES[j[0]-1]+'، الآية '+j[1],'goto:'+j[0]+':'+j[1],String(i+1)===juzQ?0:sc);});
+    if(juzQ==='عم')push('الجزء 30 — عمّ يتساءلون','يبدأ من سورة النبأ','goto:78:1',0);
+    if(juzQ==='تبارك')push('الجزء 29 — تبارك الذي','يبدأ من سورة الملك','goto:67:1',0);
+    if(juzQ==='قد سمع')push('الجزء 28 — قد سمع الله','يبدأ من سورة المجادلة','goto:58:1',0);
+  }
+  if(/كرسي/.test(q))push('آية الكرسي','سورة البقرة — الآية 255','goto:2:255',0);
+  const pageM=q.match(/^(?:الصفحة|صفحة)\s*(\d{1,3})$/);
+  if(pageM&&+pageM[1]>=1&&+pageM[1]<=604)push('صفحة المصحف '+pageM[1],'افتحها بشكل صفحة المصحف','page:'+pageM[1],0);
+  /* كلمات المصحف: نصحح آخر كلمة مكتوبة */
+  const tokens=q.split(' ').filter(Boolean);
+  const last=tokens[tokens.length-1];
+  if(last&&last.length>=2&&!/^\d+$/.test(last)&&!/^(سورة|جزء|الجزء|صفحة)$/.test(last)){
+    const idx=await ensureWordIndex();
+    if(idx){
+      const cand=[];
+      for(const e of idx){
+        if(Math.abs(stripAl(e.w).length-stripAl(last).length)>3)continue;
+        const sc=wordScore(last,e.w);
+        if(sc<99)cand.push({e,sc});
+      }
+      cand.sort((a,b)=>a.sc-b.sc||b.e.count-a.e.count);
+      for(const {e,sc} of cand.slice(0,6)){
+        const corrected=[...tokens.slice(0,-1),e.w].join(' ');
+        const shown=[...tokens.slice(0,-1),displayWord(e.w)].join(' ');
+        if(sc<=0.15)push('«'+shown+'»','كلمة في المصحف — '+e.count+' موضع','query:'+corrected,0.4+sc);
+        else push('هل تقصد: '+shown,'كلمة في المصحف — '+e.count+' موضع','query:'+corrected,sc);
+      }
+    }
+  }
+  return out.sort((a,b)=>a.score-b.score).slice(0,8);
+}
+/* ربط خانة بحث باقتراحات تظهر أثناء الكتابة */
+function attachSuggestions(inp,box,onPick){
+  if(!inp||!box)return;
+  let timer=null,token=0;
+  const hide=()=>{box.innerHTML='';box.classList.remove('on');};
+  inp.addEventListener('input',()=>{
+    clearTimeout(timer);
+    const v=inp.value.trim();
+    if(v.length<2){hide();return;}
+    timer=setTimeout(async()=>{
+      const t=++token;
+      const sugg=await searchSuggestions(v);
+      if(t!==token||document.activeElement!==inp)return;
+      if(!sugg.length){box.innerHTML='<div class="sugg-empty">لا اقتراحات قريبة — جرّب كلمة أخرى</div>';box.classList.add('on');return;}
+      box.innerHTML=sugg.map((g,i)=>`<button type="button" class="sugg-item" data-act="${esc(g.act)}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join('');
+      box.classList.add('on');
+      box.querySelectorAll('.sugg-item').forEach(b=>b.onmousedown=e=>{e.preventDefault();hide();onPick(b.dataset.act);});
+    },140);
+  });
+  inp.addEventListener('blur',()=>setTimeout(hide,180));
+  inp.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  inp.addEventListener('focus',()=>{if(inp.value.trim().length>=2)inp.dispatchEvent(new Event('input'));});
+}
+function pickSuggestion(act,setQuery){
+  if(act.startsWith('goto:')){const p=act.slice(5).split(':');gotoAyah(+p[0],+p[1]);}
+  else if(act.startsWith('page:'))gotoMushafSearchPage(+act.slice(5));
+  else if(act.startsWith('query:'))setQuery(act.slice(6));
+}
 async function gotoMushafSearchPage(page){
   mushafView=true;
   try{localStorage.setItem('qk.mushafView','1');}catch(e){}
@@ -2605,7 +2739,8 @@ function renderSearch(tab,initialQuery){
     <button class="tab ${tab==='search'?'on':''}" data-stab="search"><span>🔍 سورة / آية / جزء</span></button>
     <button class="tab ${tab==='marks'?'on':''}" data-stab="marks"><span>🔖 علاماتي (${marks.length})</span></button>
   </div>
-  ${tab==='search'?`<input id="quranSearch" class="qiyam-search" type="search" enterkeyhint="search" autocomplete="off" value="${esc(initialQuery||'')}" placeholder="ابحث عن سورة أو آية أو جزء…">
+  ${tab==='search'?`<div class="search-wrap"><input id="quranSearch" class="qiyam-search" type="search" enterkeyhint="search" autocomplete="off" value="${esc(initialQuery||'')}" placeholder="ابحث عن سورة أو آية أو جزء… اكتب وسنقترح عليك">
+  <div class="sugg-box" id="searchSugg"></div></div>
   <div class="search-examples">
     <button type="button" data-example="الكهف">سورة الكهف</button>
     <button type="button" data-example="البقرة 255">البقرة 255</button>
@@ -2666,21 +2801,59 @@ function renderSearch(tab,initialQuery){
       if(a)addCard('📍',`سورة ${s.name} — الآية ${a.i}`,a.text,`data-goto="${s.n}:${a.i}"`);
       else addCard('📚',`سورة ${s.name}`,`السورة ${s.n} — ${ayahCount(s.ayahs.length)} — اضغط للفتح`,`data-goto="${s.n}:1"`);
     }
-    if(q==='اية الكرسي'||q==='آية الكرسي'){const s=byN(2),a=s.ayahs.find(x=>x.i===255);addCard('📍','آية الكرسي — البقرة 255',a.text,'data-goto="2:255"');}
-    // بحث نص الآية
+    if(q==='اية الكرسي'||q==='آية الكرسي'||/كرسي/.test(q)&&surahHits.length===0){const s=byN(2),a=s.ayahs.find(x=>x.i===255);addCard('📍','آية الكرسي — البقرة 255',a.text,'data-goto="2:255"');}
+    // سورة قريبة الإملاء لو لم توجد مطابقة
+    let didYouMean='';
+    if(surahHits.length===0&&surahQuery.length>=2&&!/^\d+$/.test(surahQuery)){
+      const near=surahs.map(s=>({s,sc:wordScore(surahQuery,normSearch(s.name))})).filter(x=>x.sc<99&&x.sc>0)
+        .sort((a,b)=>a.sc-b.sc).slice(0,4);
+      for(const {s} of near)addCard('🤔 هل تقصد',`سورة ${s.name}`,`السورة ${s.n} — ${ayahCount(s.ayahs.length)} — اضغط للفتح`,`data-goto="${s.n}:1"`);
+      if(near.length)didYouMean=near[0].s.name;
+    }
+    // بحث نص الآية: مطابقة أولًا، ثم تصحيح أخطاء الكتابة
     const textQ=q.replace(/^(سورة|سوره|الجزء|جزء)\s+/,'');
     const hits=[];
     if(textQ.replace(/\d/g,'').trim().length>=3){
-      for(const s of surahs){for(const a of s.ayahs){if(normSearch(a.text).includes(textQ)){hits.push({s:s,a:a});if(hits.length>=60)break;}}if(hits.length>=60)break;}
+      for(const s of surahs){for(const a of s.ayahs){a._norm=a._norm||normSearch(a.text);if(a._norm.includes(textQ)){hits.push({s:s,a:a});if(hits.length>=60)break;}}if(hits.length>=60)break;}
+    }
+    let fuzzyNote='',correctedQ='';
+    if(hits.length<5){
+      const idx=buildWordIndex(surahs);
+      const tokens=textQ.split(' ').filter(t=>t.length>=2&&!/^\d+$/.test(t));
+      const corrected=[],scoreByRef=new Map();
+      for(const tok of tokens){
+        let best=null;
+        for(const e of idx){
+          if(Math.abs(stripAl(e.w).length-stripAl(tok).length)>3)continue;
+          const sc=wordScore(tok,e.w);
+          if(sc<99&&(!best||sc<best.sc||(sc===best.sc&&e.count>best.e.count)))best={e,sc};
+        }
+        if(best){
+          corrected.push(best.e.w);
+          if(best.sc>0.4)correctedQ=corrected.join(' ');
+          for(const [sn,ai] of best.e.refs){
+            const k=sn+':'+ai,cur=scoreByRef.get(k)||{sn,ai,matched:0,pen:0};
+            cur.matched++;cur.pen+=best.sc;scoreByRef.set(k,cur);
+          }
+        }else corrected.push(tok);
+      }
+      const exactRefs=new Set(hits.map(h=>h.s.n+':'+h.a.i));
+      const fuzzy=[...scoreByRef.values()].filter(r=>!exactRefs.has(r.sn+':'+r.ai))
+        .sort((a,b)=>b.matched-a.matched||a.pen-b.pen).slice(0,30);
+      for(const r of fuzzy){const s=byN(r.sn),a=s&&s.ayahs.find(x=>x.i===r.ai);if(s&&a)hits.push({s:s,a:a,fuzzy:true});}
+      if(fuzzy.length&&corrected.join(' ')!==textQ)fuzzyNote=corrected.map(displayWord).join(' ');
     }
     const hitCards=hits.map(h=>`<button class="search-hit feat-card" data-goto="${h.s.n}:${h.a.i}"><b>سورة ${esc(h.s.name)} — الآية ${h.a.i}</b><span>${esc(h.a.text)}</span></button>`);
     const all=[...cards,...hitCards];
-    box.innerHTML=all.length?`<p class="hint">${all.length}${hits.length===60?'+':''} نتيجة — اضغط للانتقال مباشرة</p>`+all.join('')
-      :'<p class="hint">لا نتائج. جرّب اسم سورة، أو «الجزء 30»، أو كلمة من الآية.</p>';
+    const meanHtml=(fuzzyNote||didYouMean)?`<p class="hint did-you-mean">هل تقصد: <button type="button" class="mean-chip" data-mean="${esc(fuzzyNote?normSearch(fuzzyNote):didYouMean)}">${esc(fuzzyNote||didYouMean)}</button></p>`:'';
+    box.innerHTML=all.length?meanHtml+`<p class="hint">${all.length}${hits.length>=60?'+':''} نتيجة — اضغط للانتقال مباشرة</p>`+all.join('')
+      :meanHtml+'<p class="hint">لا نتائج قريبة. جرّب اسم سورة، أو «الجزء 30»، أو كلمة من الآية.</p>';
+    box.querySelectorAll('[data-mean]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.mean;runSearch();});
     box.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const p=b.dataset.goto.split(':');gotoAyah(+p[0],+p[1]);});
     box.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>gotoMushafSearchPage(+b.dataset.page));
   };
-  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(runSearch,250);};
+  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(runSearch,300);};
+  attachSuggestions(inp,$('#searchSugg'),act=>pickSuggestion(act,q=>{inp.value=q;runSearch();}));
   inp.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(timer);runSearch();}};
   app.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.example;runSearch();});
   if(initialQuery)runSearch();else setTimeout(()=>inp.focus(),50);
