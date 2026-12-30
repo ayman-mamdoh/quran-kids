@@ -506,3 +506,22 @@ body.dark .chip.on{background:var(--sky-d);color:#06283d}
 .radio-btn.on{background:linear-gradient(160deg,#f9a825,#f57f17);color:#fff}
 body.dark .radio-card{background:linear-gradient(160deg,#16283c,#1b324a);border-color:#24425e}
 body.dark .radio-place{color:#9fc3dd}
+
+/* بحث السورة/الآية/الجزء + تبديل آيات/صفحة مصحف */
+.home-search{display:flex;gap:8px;margin:10px 0 4px}
+.home-search input{flex:1;min-width:0;box-sizing:border-box;padding:14px 16px;border:2px solid #b3d9f2;border-radius:16px;font-family:inherit;font-size:16px;font-weight:700;background:#fff;color:var(--ink)}
+.home-search button{flex:0 0 auto;border:0;border-radius:16px;padding:0 22px;background:linear-gradient(160deg,#4fc3f7,#29b6f6);color:#fff;font-family:inherit;font-size:17px;font-weight:800;box-shadow:0 4px 0 #0288d1;cursor:pointer}
+.home-search button:active{transform:translateY(2px);box-shadow:0 2px 0 #0288d1}
+.search-examples{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+.search-examples button{border:2px solid #b3d9f2;background:#eef8ff;color:#1565c0;border-radius:999px;padding:7px 13px;font-family:inherit;font-weight:800;cursor:pointer}
+.view-toggle{display:flex;gap:6px;background:#e3f2fd;border:2px solid #b3d9f2;border-radius:16px;padding:5px;margin:12px 0}
+.view-toggle button{flex:1;border:0;border-radius:12px;padding:12px 8px;background:transparent;color:#1565c0;font-family:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.view-toggle button.on{background:linear-gradient(160deg,#4fc3f7,#29b6f6);color:#fff;box-shadow:0 3px 0 #0288d1}
+.mushaf-nav{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0}
+.mushaf-lbl{pointer-events:none;font-size:16px}
+.mushaf-body{background:#fffdf5;color:#212121;border:3px double #b8860b;border-radius:14px;padding:18px 16px;font-size:25px;line-height:2.15;text-align:justify;font-family:'Amiri Quran',serif}
+.mushaf-ayah{cursor:pointer;border-radius:6px}
+.mushaf-ayah.cur{background:#fff59d;box-shadow:0 0 0 3px #ffe082}
+body.dark .home-search input{background:#16283c;border-color:#24425e;color:#e8f1f8}
+body.dark .view-toggle{background:#16283c;border-color:#24425e}
+body.dark .search-examples button{background:#16283c;border-color:#24425e;color:#bfe3ff}

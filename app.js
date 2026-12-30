@@ -249,6 +249,11 @@ function renderHome() {
     <button class="iconbtn" id="homeSettings" aria-label="إعدادات" style="margin-inline-start:auto;flex:0 0 auto">⚙️</button>
   </div>
   <div class="today-strip" id="todayStrip"><span>🌙</span><span id="todayStripTxt">جارٍ حساب تاريخ اليوم والصلاة القادمة…</span></div>
+  <div class="home-search" role="search">
+    <input id="homeQuranSearch" type="search" enterkeyhint="search" autocomplete="off"
+      placeholder="🔍 ابحث عن سورة أو آية أو جزء… مثال: الكهف، البقرة 255، الجزء 30">
+    <button id="homeQuranSearchBtn" type="button">بحث</button>
+  </div>
   <div class="sect-title"><span class="dot"></span> يومك مع القرآن</div>
   <div class="icon-row">
     <button class="icon-tile prayer-home" id="prayerHome"><span class="it-ic">🕌</span><span class="it-t">المواقيت والقبلة</span></button>
@@ -290,6 +295,10 @@ function renderHome() {
   const ah = $('#adhkarHome'); if (ah) ah.onclick = () => renderAdhkar();
   const ch = $('#cardHome'); if (ch) ch.onclick = () => renderCard();
   const rh = $('#radioHome'); if (rh) rh.onclick = () => renderRadio();
+  const hsInp = $('#homeQuranSearch'), hsBtn = $('#homeQuranSearchBtn');
+  const runHomeSearch = () => renderSearch('search', hsInp ? hsInp.value.trim() : '');
+  if (hsBtn) hsBtn.onclick = runHomeSearch;
+  if (hsInp) hsInp.onkeydown = e => { if (e.key === 'Enter') runHomeSearch(); };
   app.querySelectorAll('[data-feat]').forEach(b => b.onclick = () => openFeature(b.dataset.feat));
   setTimeout(fillTodayStrip, 0);
 }
@@ -333,6 +342,8 @@ function applyFocusAyah() {
       player.classList.add('now');
       if (state.pendingAyahScroll) setTimeout(() => player.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
     }
+  } else if (state.mode === 'read' && mushafView) {
+    // التمييز والتمرير يتمّان داخل renderReadMushaf بعد تحميل الصفحة
   } else if (state.mode === 'read' || state.mode === 'mean') {
     const el = app.querySelector(`[data-ayah="${f.ayah}"]`);
     if (el) {
@@ -384,9 +395,27 @@ function basmalaHTML() {
 }
 
 /* ---------- قراءة ---------- */
+function viewToggleHTML() {
+  return `<div class="view-toggle" role="group" aria-label="شكل عرض الآيات">
+    <button type="button" data-view="ayahs" aria-pressed="${!mushafView}" class="${!mushafView ? 'on' : ''}">☰ آيات منفصلة</button>
+    <button type="button" data-view="mushaf" aria-pressed="${mushafView}" class="${mushafView ? 'on' : ''}">📖 صفحة مصحف</button>
+  </div>`;
+}
+function mushafBoxHTML(idPrefix) {
+  return `<div id="${idPrefix}MushafBox">
+    <div class="mushaf-nav">
+      <button class="round" id="${idPrefix}MushafPrev" aria-label="الصفحة السابقة">⏭</button>
+      <span class="chip mushaf-lbl" id="${idPrefix}MushafLbl">صفحة ${mushafPage} من 604</span>
+      <button class="round" id="${idPrefix}MushafNext" aria-label="الصفحة التالية">⏮</button>
+    </div>
+    <div class="mushaf-body" id="${idPrefix}MushafBody" dir="rtl">جارٍ تحميل الصفحة…</div>
+    <p class="hint">اضغط أي آية في الصفحة لتحديدها وحفظ موضعك.</p>
+  </div>`;
+}
 function readHTML() {
   const s = state.surah;
-  return basmalaHTML() + s.ayahs.map(a => `
+  if (mushafView) return viewToggleHTML() + mushafBoxHTML('read');
+  return viewToggleHTML() + basmalaHTML() + s.ayahs.map(a => `
     <div class="ayah" data-ayah="${a.i}">
       <div class="head">
         <span class="badge">${a.i}</span>
@@ -409,18 +438,8 @@ function playerHTML() {
   <div class="player" id="player">
     <div class="pmeta" id="pmeta">الآية ١</div>
     <div class="ptxt" id="ptxt">${esc(s.ayahs[0].text)}</div>
-    <div class="row" style="margin-top:10px">
-      <button class="chip" data-view="ayahs">آيات</button>
-      <button class="chip" data-view="mushaf">📖 صفحة مصحف</button>
-    </div>
-    <div id="mushafBox" style="display:none">
-      <div class="row" style="margin:10px 0">
-        <button class="round" id="mushafPrev" aria-label="الصفحة السابقة">⏭</button>
-        <span class="chip" id="mushafLbl" style="pointer-events:none">صفحة 1 من 604</span>
-        <button class="round" id="mushafNext" aria-label="الصفحة التالية">⏮</button>
-      </div>
-      <div id="mushafBody" dir="rtl" style="background:#fffdf5;color:#212121;border:3px double #b8860b;border-radius:14px;padding:18px 16px;font-size:25px;line-height:2.15;text-align:justify"></div>
-    </div>
+    ${viewToggleHTML()}
+    <div id="mushafBox" style="display:none">${mushafBoxHTML('')}</div>
     <div class="dots" id="dots">${s.ayahs.map((a, i) => `<i data-d="${i}"></i>`).join('')}</div>
     <div class="row">
       <button class="round" id="prev" aria-label="السابقة">⏭</button>
@@ -473,8 +492,8 @@ async function mushafPageHTML(page){
     }
     for(let i=r[1];i<=r[2];i++){
       const a=surah.ayahs.find(x=>x.i===i);if(!a)continue;
-      const cur=(state.surah&&state.surah.n===r[0]&&state.surah.ayahs[nowIdx]&&state.surah.ayahs[nowIdx].i===i);
-      html+=`<span data-mayah="${r[0]}:${i}" style="${cur?'background:#fff59d;border-radius:6px;':''}">${esc(a.text)} <span style="color:#b8860b">﴿${i}﴾</span> </span>`;
+      const cur=(state.focusAyah&&state.focusAyah.surah===r[0]&&state.focusAyah.ayah===i)||(state.mode!=='read'&&state.surah&&state.surah.n===r[0]&&state.surah.ayahs[nowIdx]&&state.surah.ayahs[nowIdx].i===i);
+      html+=`<span data-mayah="${r[0]}:${i}" class="mushaf-ayah${cur?' cur':''}" title="سورة ${esc(SURAH_NAMES[r[0]-1])} — الآية ${i}">${esc(a.text)} <span style="color:#b8860b">﴿${i}﴾</span> </span>`;
     }
   }
   return html;
@@ -483,13 +502,13 @@ async function renderMushafPage(){
   const box=$('#mushafBox');if(!box)return;
   box.style.display=mushafView?'block':'none';
   const pt=$('#ptxt');if(pt)pt.style.display=mushafView?'none':'';
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',(b.dataset.view==='mushaf')===mushafView));
+  document.querySelectorAll('[data-view]').forEach(b=>{const on=(b.dataset.view==='mushaf')===mushafView;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
   if(!mushafView)return;
-  const lbl=$('#mushafLbl');if(lbl)lbl.textContent='صفحة '+mushafPage+' من 604';
-  const body=$('#mushafBody');if(body)body.innerHTML='جارٍ تحميل الصفحة…';
+  const lbl=$('#MushafLbl');if(lbl)lbl.textContent='صفحة '+mushafPage+' من 604';
+  const body=$('#MushafBody');if(body)body.innerHTML='جارٍ تحميل الصفحة…';
   try{const html=await mushafPageHTML(mushafPage);if(body&&mushafView)body.innerHTML=html;}
   catch(e){if(body)body.textContent='تعذّر تحميل الصفحة، تحقق من الاتصال';}
-  const pv=$('#mushafPrev'),nx=$('#mushafNext');
+  const pv=$('#MushafPrev'),nx=$('#MushafNext');
   if(pv)pv.disabled=mushafPage<=1;if(nx)nx.disabled=mushafPage>=604;
 }
 async function gotoMushafPage(page){
@@ -505,6 +524,61 @@ async function gotoMushafPage(page){
     if(idx>=0)setNow(idx);
   }
   renderMushafPage();
+}
+
+
+let readMushafToken = 0;
+async function renderReadMushaf() {
+  const body = $('#readMushafBody'); if (!body) return;
+  const token = ++readMushafToken;
+  const lbl = $('#readMushafLbl'); if (lbl) lbl.textContent = 'صفحة ' + mushafPage + ' من 604';
+  const pv = $('#readMushafPrev'), nx = $('#readMushafNext');
+  if (pv) pv.disabled = mushafPage <= 1;
+  if (nx) nx.disabled = mushafPage >= 604;
+  body.textContent = 'جارٍ تحميل الصفحة…';
+  try {
+    const html = await mushafPageHTML(mushafPage);
+    if (token !== readMushafToken || state.mode !== 'read' || !mushafView) return;
+    body.innerHTML = html;
+    body.querySelectorAll('[data-mayah]').forEach(el => el.onclick = () => {
+      const [sn, ai] = el.dataset.mayah.split(':').map(Number);
+      saveLastAyah(sn, ai);
+      body.querySelectorAll('.mushaf-ayah.cur').forEach(x => x.classList.remove('cur'));
+      el.classList.add('cur');
+      toast('حُفظ موضعك: الآية ' + ai);
+    });
+    if (state.pendingAyahScroll && state.focusAyah) {
+      const el = body.querySelector(`[data-mayah="${state.focusAyah.surah}:${state.focusAyah.ayah}"]`);
+      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+      state.pendingAyahScroll = false;
+    }
+  } catch (e) {
+    if (token === readMushafToken) body.textContent = 'تعذّر تحميل الصفحة، تحقق من الاتصال';
+  }
+}
+async function gotoReadMushafPage(page) {
+  mushafPage = Math.min(604, Math.max(1, page));
+  try { localStorage.setItem('qk.mushafPage', String(mushafPage)); } catch (e) {}
+  const r = MUSHAF_PAGES[mushafPage - 1][0];
+  stopAll();
+  if (!state.surah || state.surah.n !== r[0]) {
+    try { await loadSection(sectionOfSurah(r[0])); } catch (e) { toast('تعذّر تحميل السورة، تحقق من الاتصال'); return; }
+    state.keepMushafPage = true;
+    openSurah(r[0], 'read', r[1]);
+  } else {
+    saveLastAyah(r[0], r[1]);
+    renderReadMushaf();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function bindViewToggle(root, onChange) {
+  root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+    const next = b.dataset.view === 'mushaf';
+    if (next === mushafView) return;
+    mushafView = next;
+    try { localStorage.setItem('qk.mushafView', mushafView ? '1' : '0'); } catch (e) {}
+    onChange();
+  });
 }
 
 /* ---------- كتابة ---------- */
@@ -563,6 +637,26 @@ function bindPane() {
   const s = state.surah;
 
   if (state.mode === 'read') {
+    bindViewToggle(app, () => {
+      if (mushafView) {
+        const f = (state.focusAyah && state.focusAyah.surah === s.n) ? state.focusAyah.ayah : s.ayahs[0].i;
+        if (!state.keepMushafPage) mushafPage = pageOfAyah(s.n, f);
+        state.keepMushafPage = false;
+        try { localStorage.setItem('qk.mushafPage', String(mushafPage)); } catch (e) {}
+      }
+      renderPane();
+    });
+    if (mushafView) {
+      if (!state.keepMushafPage) {
+        const f = (state.focusAyah && state.focusAyah.surah === s.n) ? state.focusAyah.ayah : s.ayahs[0].i;
+        mushafPage = pageOfAyah(s.n, f);
+      }
+      state.keepMushafPage = false;
+      const mp = $('#readMushafPrev'), mn = $('#readMushafNext');
+      if (mp) mp.onclick = () => gotoReadMushafPage(mushafPage - 1);
+      if (mn) mn.onclick = () => gotoReadMushafPage(mushafPage + 1);
+      renderReadMushaf();
+    }
     app.querySelectorAll('.word').forEach(w => w.onclick = () => {
       app.querySelectorAll('.word.sel').forEach(x => x.classList.remove('sel'));
       w.classList.add('sel');
@@ -608,13 +702,11 @@ function bindPane() {
     });
     if (!state.focusAyah || state.focusAyah.surah !== s.n) nowIdx = 0;
     $('#playBtn').onclick = togglePlay;
-    pane.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
-      mushafView=b.dataset.view==='mushaf';
-      try{localStorage.setItem('qk.mushafView',mushafView?'1':'0');}catch(e){}
-      if(mushafView){const a=s.ayahs[nowIdx];if(a)mushafPage=pageOfAyah(s.n,a.i);}
+    bindViewToggle(pane, () => {
+      if (mushafView) { const a = s.ayahs[nowIdx]; if (a) mushafPage = pageOfAyah(s.n, a.i); }
       renderMushafPage();
     });
-    const mp=$('#mushafPrev'),mn=$('#mushafNext');
+    const mp=$('#MushafPrev'),mn=$('#MushafNext');
     if(mp)mp.onclick=()=>gotoMushafPage(mushafPage-1);
     if(mn)mn.onclick=()=>gotoMushafPage(mushafPage+1);
     if(mushafView){const a=s.ayahs[nowIdx];if(a)mushafPage=pageOfAyah(s.n,a.i);renderMushafPage();}
@@ -2492,16 +2584,36 @@ async function gotoAyah(surahN,ayahI){
   try{await loadSection(sectionOfSurah(surahN));}catch(e){toast('تعذّر تحميل السورة، تحقق من الاتصال');return;}
   state.mode='read';openSurah(surahN,'read',ayahI);
 }
-function renderSearch(tab){
+const JUZ_STARTS=[[1,1,'الم'],[2,142,'سيقول'],[2,253,'تلك الرسل'],[3,93,'لن تنالوا'],[4,24,'والمحصنات'],[4,148,'لا يحب الله'],[5,82,'وإذا سمعوا'],[6,111,'ولو أننا'],[7,88,'قال الملأ'],[8,41,'واعلموا'],[9,93,'يعتذرون'],[11,6,'وما من دابة'],[12,53,'وما أبرئ'],[15,1,'ربما'],[17,1,'سبحان الذي'],[18,75,'قال ألم'],[21,1,'اقترب للناس'],[23,1,'قد أفلح'],[25,21,'وقال الذين'],[27,56,'أمن خلق'],[29,46,'اتل ما أوحي'],[33,31,'ومن يقنت'],[36,28,'وما لي'],[39,32,'فمن أظلم'],[41,47,'إليه يرد'],[46,1,'حم'],[51,31,'قال فما خطبكم'],[58,1,'قد سمع الله'],[67,1,'تبارك الذي'],[78,1,'عمّ يتساءلون']];
+function normDigits(s){return (s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}
+function normSearch(s){return normAr(normDigits(s)).replace(/[ًٌٍَُِّْٰ]/g,'').replace(/[^\u0621-\u064A0-9: ]/g,' ').replace(/\s+/g,' ').trim();}
+async function gotoMushafSearchPage(page){
+  mushafView=true;
+  try{localStorage.setItem('qk.mushafView','1');}catch(e){}
+  mushafPage=Math.min(604,Math.max(1,page));
+  try{localStorage.setItem('qk.mushafPage',String(mushafPage));}catch(e){}
+  const r=MUSHAF_PAGES[mushafPage-1][0];
+  try{await loadSection(sectionOfSurah(r[0]));}catch(e){toast('تعذّر تحميل السورة، تحقق من الاتصال');return;}
+  state.keepMushafPage=true;
+  openSurah(r[0],'read',r[1]);
+}
+function renderSearch(tab,initialQuery){
   tab=tab||'search';
   const marks=getBookmarks();
   app.innerHTML=featTop('🔍 بحث في القرآن')+`
   <div class="tabs">
-    <button class="tab ${tab==='search'?'on':''}" data-stab="search"><span>🔍 بحث بالكلمة</span></button>
+    <button class="tab ${tab==='search'?'on':''}" data-stab="search"><span>🔍 سورة / آية / جزء</span></button>
     <button class="tab ${tab==='marks'?'on':''}" data-stab="marks"><span>🔖 علاماتي (${marks.length})</span></button>
   </div>
-  ${tab==='search'?`<input id="quranSearch" class="qiyam-search" type="search" placeholder="اكتب كلمة من الآية… (مثال: الصبر)">
-  <div id="searchResults"><p class="hint">يبحث في المصحف كاملًا (114 سورة) دون تشكيل، ويوصلك للآية مباشرة.</p></div>`
+  ${tab==='search'?`<input id="quranSearch" class="qiyam-search" type="search" enterkeyhint="search" autocomplete="off" value="${esc(initialQuery||'')}" placeholder="ابحث عن سورة أو آية أو جزء…">
+  <div class="search-examples">
+    <button type="button" data-example="الكهف">سورة الكهف</button>
+    <button type="button" data-example="البقرة 255">البقرة 255</button>
+    <button type="button" data-example="الجزء 30">الجزء 30</button>
+    <button type="button" data-example="جزء عم">جزء عمّ</button>
+    <button type="button" data-example="الصبر">كلمة: الصبر</button>
+  </div>
+  <div id="searchResults"><p class="hint">اكتب اسم سورة، أو كلمة من آية، أو «الجزء 30»، أو مرجعًا مثل 2:255.</p></div>`
   :(marks.length?marks.map((b,i)=>`<div class="feat-card"><button class="search-hit" data-goto="${b.s}:${b.a}"><b>سورة ${esc(b.name)} — الآية ${b.a}</b><span>${esc(b.text)}</span></button>
     <button class="chip" data-delmark="${i}">إزالة العلامة</button></div>`).join('')
     :'<p class="hint">لا علامات بعد. افتح أي سورة واضغط «🔖 احفظ» بجانب الآية.</p>')}`;
@@ -2510,19 +2622,68 @@ function renderSearch(tab){
   app.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const p=b.dataset.goto.split(':');gotoAyah(+p[0],+p[1]);});
   app.querySelectorAll('[data-delmark]').forEach(b=>b.onclick=()=>{const l=getBookmarks();l.splice(+b.dataset.delmark,1);lsSet('bookmarks',l);renderSearch('marks');});
   const inp=$('#quranSearch');if(!inp)return;
-  let timer=null;
-  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(async()=>{
-    const q=normAr(inp.value);const box=$('#searchResults');
-    if(q.length<3){box.innerHTML='<p class="hint">اكتب 3 حروف على الأقل.</p>';return;}
+  let timer=null,searchToken=0;
+  const runSearch=async()=>{
+    const token=++searchToken;
+    const raw=inp.value.trim(),q=normSearch(raw),box=$('#searchResults');
+    if(!q){box.innerHTML='<p class="hint">اكتب اسم سورة، أو كلمة من آية، أو «الجزء 30»، أو مرجعًا مثل 2:255.</p>';return;}
     box.innerHTML='<p class="hint">جارٍ البحث في المصحف كاملًا…</p>';
-    let surahs;try{surahs=await loadAllSurahs();}catch(e){box.innerHTML='<p class="hint">تعذّر تحميل المصحف كاملًا، تحقق من الاتصال.</p>';return;}
+    let surahs;try{surahs=await loadAllSurahs();}catch(e){if(token===searchToken)box.innerHTML='<p class="hint">تعذّر تحميل المصحف كاملًا، تحقق من الاتصال.</p>';return;}
+    if(token!==searchToken)return;
+    const byN=n=>surahs.find(x=>x.n===n);
+    const cards=[];
+    const addCard=(kind,title,sub,attrs)=>cards.push(`<button class="search-hit feat-card" ${attrs}><b>${kind} ${esc(title)}</b><span>${esc(sub)}</span></button>`);
+    // مرجع رقمي: 2:255
+    let m=q.match(/^(\d{1,3})\s*[: ]\s*(\d{1,3})$/);
+    if(m){const s=byN(+m[1]),a=s&&s.ayahs.find(x=>x.i===+m[2]);if(s&&a)addCard('📍',`سورة ${s.name} — الآية ${a.i}`,a.text,`data-goto="${s.n}:${a.i}"`);}
+    // جزء برقم أو اسم
+    const juzNum=(q.match(/(?:الجزء|جزء)\s*(\d{1,2})/)||[])[1];
+    let juzIdx=juzNum?+juzNum-1:-1;
+    if(juzIdx<0&&/(^| )جزء( |$)|(^| )الجزء( |$)/.test(q)){
+      const nameQ=q.replace(/الجزء|جزء/g,'').trim();
+      juzIdx=JUZ_STARTS.findIndex(j=>{const n=normSearch(j[2]);return nameQ&&(n.includes(nameQ)||nameQ.includes(n));});
+      if(nameQ==='عم')juzIdx=29;
+      if(nameQ==='تبارك')juzIdx=28;
+      if(nameQ==='قد سمع')juzIdx=27;
+    }
+    if(juzIdx>=0&&juzIdx<30){
+      const [sn,ai,jn]=JUZ_STARTS[juzIdx],s=byN(sn),a=s&&s.ayahs.find(x=>x.i===ai);
+      if(s&&a)addCard('📖',`الجزء ${juzIdx+1} — ${jn}`,`يبدأ من سورة ${s.name}، الآية ${ai}: ${a.text}`,`data-goto="${sn}:${ai}"`);
+    }
+    // صفحة مصحف
+    const pageNum=(q.match(/(?:الصفحة|صفحة)\s*(\d{1,3})/)||[])[1];
+    if(pageNum&&+pageNum>=1&&+pageNum<=604)addCard('📄',`صفحة المصحف ${+pageNum}`,'افتحها بشكل صفحة المصحف الكاملة',`data-page="${+pageNum}"`);
+    // سورة بالاسم أو الرقم، وربما رقم آية بعدها
+    const qNoSurah=q.replace(/^(سورة|سوره)\s+/,'');
+    const surahQuery=qNoSurah.replace(/\s+(الاية|الآية|ايه|آية)?\s*\d{1,3}$/,'').trim();
+    const ayahNum=(qNoSurah.match(/(\d{1,3})$/)||[])[1];
+    const surahHits=surahs.filter(s=>{
+      const n=normSearch(s.name);
+      return surahQuery&&(n===surahQuery||n.startsWith(surahQuery)||surahQuery.startsWith(n)||String(s.n)===surahQuery);
+    }).slice(0,8);
+    for(const s of surahHits){
+      const a=ayahNum?s.ayahs.find(x=>x.i===+ayahNum):null;
+      if(a)addCard('📍',`سورة ${s.name} — الآية ${a.i}`,a.text,`data-goto="${s.n}:${a.i}"`);
+      else addCard('📚',`سورة ${s.name}`,`السورة ${s.n} — ${ayahCount(s.ayahs.length)} — اضغط للفتح`,`data-goto="${s.n}:1"`);
+    }
+    if(q==='اية الكرسي'||q==='آية الكرسي'){const s=byN(2),a=s.ayahs.find(x=>x.i===255);addCard('📍','آية الكرسي — البقرة 255',a.text,'data-goto="2:255"');}
+    // بحث نص الآية
+    const textQ=q.replace(/^(سورة|سوره|الجزء|جزء)\s+/,'');
     const hits=[];
-    for(const s of surahs){for(const a of s.ayahs){if(normAr(a.text).includes(q)){hits.push({s:s,a:a});if(hits.length>=60)break;}}if(hits.length>=60)break;}
-    box.innerHTML=hits.length?`<p class="hint">${hits.length}${hits.length===60?'+':''} نتيجة — اضغط للانتقال للآية</p>`+
-      hits.map(h=>`<button class="search-hit feat-card" data-goto="${h.s.n}:${h.a.i}"><b>سورة ${esc(h.s.name)} — الآية ${h.a.i}</b><span>${esc(h.a.text)}</span></button>`).join('')
-      :'<p class="hint">لا نتائج لهذه الكلمة.</p>';
+    if(textQ.replace(/\d/g,'').trim().length>=3){
+      for(const s of surahs){for(const a of s.ayahs){if(normSearch(a.text).includes(textQ)){hits.push({s:s,a:a});if(hits.length>=60)break;}}if(hits.length>=60)break;}
+    }
+    const hitCards=hits.map(h=>`<button class="search-hit feat-card" data-goto="${h.s.n}:${h.a.i}"><b>سورة ${esc(h.s.name)} — الآية ${h.a.i}</b><span>${esc(h.a.text)}</span></button>`);
+    const all=[...cards,...hitCards];
+    box.innerHTML=all.length?`<p class="hint">${all.length}${hits.length===60?'+':''} نتيجة — اضغط للانتقال مباشرة</p>`+all.join('')
+      :'<p class="hint">لا نتائج. جرّب اسم سورة، أو «الجزء 30»، أو كلمة من الآية.</p>';
     box.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const p=b.dataset.goto.split(':');gotoAyah(+p[0],+p[1]);});
-  },250);};
+    box.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>gotoMushafSearchPage(+b.dataset.page));
+  };
+  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(runSearch,250);};
+  inp.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(timer);runSearch();}};
+  app.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.example;runSearch();});
+  if(initialQuery)runSearch();else setTimeout(()=>inp.focus(),50);
 }
 
 /* ---------- حديث اليوم والأربعون النووية ---------- */
