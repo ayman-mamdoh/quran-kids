@@ -254,6 +254,7 @@ function renderHome() {
     <input id="homeQuranSearch" type="search" enterkeyhint="search" autocomplete="off"
       placeholder="🔍 ابحث عن سورة أو آية أو جزء… مثال: الكهف، البقرة 255، الجزء 30">
     <button id="homeQuranSearchBtn" type="button">بحث</button>
+        <button id="homeMarksBtn" type="button" aria-label="علاماتي" title="علاماتي">🔖</button>
   </div>
   <div class="sugg-box" id="homeSugg"></div>
   </div>
@@ -266,7 +267,6 @@ function renderHome() {
     <button class="icon-tile radio-home" id="radioHome"><span class="it-ic">📻</span><span class="it-t">إذاعة القرآن</span></button>
     <button class="icon-tile" data-feat="tasbih"><span class="it-ic">📿</span><span class="it-t">المسبحة</span></button>
     <button class="icon-tile" data-feat="khatma"><span class="it-ic">📖</span><span class="it-t">خطة ختمة</span></button>
-    <button class="icon-tile" data-feat="search"><span class="it-ic">🔍</span><span class="it-t">بحث وعلامات</span></button>
     <button class="icon-tile" data-feat="hadith"><span class="it-ic">📜</span><span class="it-t">حديث اليوم</span></button>
     <button class="icon-tile" data-feat="ramadan"><span class="it-ic">🌙</span><span class="it-t">وضع رمضان</span></button>
     <button class="icon-tile" data-feat="zakat"><span class="it-ic">💰</span><span class="it-t">حاسبة الزكاة</span></button>
@@ -302,6 +302,7 @@ function renderHome() {
   const runHomeSearch = () => renderSearch('search', hsInp ? hsInp.value.trim() : '');
   if (hsBtn) hsBtn.onclick = runHomeSearch;
   if (hsInp) hsInp.onkeydown = e => { if (e.key === 'Enter') runHomeSearch(); };
+const hmBtn = $('#homeMarksBtn'); if (hmBtn) hmBtn.onclick = () => renderSearch('marks');
   attachSuggestions(hsInp, $('#homeSugg'), act => pickSuggestion(act, q => renderSearch('search', q)));
   ensureWordIndex();
   app.querySelectorAll('[data-feat]').forEach(b => b.onclick = () => openFeature(b.dataset.feat));
