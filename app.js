@@ -418,7 +418,7 @@ function mushafBoxHTML(idPrefix) {
       <button class="round" id="${idPrefix}MushafNext" aria-label="الصفحة التالية">⏮</button>
     </div>
     <div class="mushaf-body" id="${idPrefix}MushafBody" dir="rtl">جارٍ تحميل الصفحة…</div>
-    <p class="hint">اضغط أي آية في الصفحة لتحديدها وحفظ موضعك.</p>
+    <div id="${idPrefix}MushafActions" style="display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span id="${idPrefix}MushafSel" style="font-weight:bold"></span><button class="chip" data-maction="listen">🔊 استمع</button><button class="chip" data-maction="tafsir">📚 التفسير</button><button class="chip" data-maction="save">🔖 احفظ</button></div>     <p class="hint">اضغط أي آية في الصفحة لتحديدها، فتظهر خيارات: استمع، التفسير، احفظ.</p>
   </div>`;
 }
 function readHTML() {
@@ -507,7 +507,7 @@ async function mushafPageHTML(page){
   }
   return html;
 }
-async function renderMushafPage(){
+let mushafSel=null; async function mushafAyahData(sn,ai){const d=await sectionData(sectionOfSurah(sn)); const surah=d.surahs.find(x=>x.n===sn); if(!surah)return null; const ayah=surah.ayahs.find(x=>x.i===ai); return ayah?{surah,ayah}:null;} function bindMushafActions(body,idPrefix){const bar=$('#'+idPrefix+'MushafActions'),sel=$('#'+idPrefix+'MushafSel'); mushafSel=null; if(bar)bar.style.display='none'; if(!body)return; const saveBtn=bar?bar.querySelector('[data-maction="save"]'):null; const refreshSave=()=>{if(saveBtn&&mushafSel)saveBtn.textContent=isBookmarked(mushafSel.surah.n,mushafSel.ayah.i)?'🔖 محفوظة':'🔖 احفظ';}; body.querySelectorAll('[data-mayah]').forEach(el=>el.onclick=async()=>{const [sn,ai]=el.dataset.mayah.split(':').map(Number); saveLastAyah(sn,ai); body.querySelectorAll('.mushaf-ayah.cur').forEach(x=>x.classList.remove('cur')); el.classList.add('cur'); try{mushafSel=await mushafAyahData(sn,ai);}catch(e){mushafSel=null;} if(!mushafSel){if(bar)bar.style.display='none'; return;} if(sel)sel.textContent='سورة '+(mushafSel.surah.name||SURAH_NAMES[sn-1])+' — الآية '+ai; refreshSave(); if(bar)bar.style.display='flex';}); if(bar)bar.querySelectorAll('[data-maction]').forEach(b=>b.onclick=()=>{if(!mushafSel)return; const {surah,ayah}=mushafSel; if(b.dataset.maction==='listen')playSingle(ayah,surah.n); else if(b.dataset.maction==='tafsir')openTafsir(ayah,surah); else if(b.dataset.maction==='save'){toggleBookmark(surah,ayah); refreshSave();}});} async function renderMushafPage(){
   const box=$('#mushafBox');if(!box)return;
   box.style.display=mushafView?'block':'none';
   const pt=$('#ptxt');if(pt)pt.style.display=mushafView?'none':'';
@@ -515,7 +515,7 @@ async function renderMushafPage(){
   if(!mushafView)return;
   const lbl=$('#MushafLbl');if(lbl)lbl.textContent='صفحة '+mushafPage+' من 604';
   const body=$('#MushafBody');if(body)body.innerHTML='جارٍ تحميل الصفحة…';
-  try{const html=await mushafPageHTML(mushafPage);if(body&&mushafView)body.innerHTML=html;}
+  try{const html=await mushafPageHTML(mushafPage);if(body&&mushafView){body.innerHTML=html;bindMushafActions(body,'');}}
   catch(e){if(body)body.textContent='تعذّر تحميل الصفحة، تحقق من الاتصال';}
   const pv=$('#MushafPrev'),nx=$('#MushafNext');
   if(pv)pv.disabled=mushafPage<=1;if(nx)nx.disabled=mushafPage>=604;
@@ -548,14 +548,7 @@ async function renderReadMushaf() {
   try {
     const html = await mushafPageHTML(mushafPage);
     if (token !== readMushafToken || state.mode !== 'read' || !mushafView) return;
-    body.innerHTML = html;
-    body.querySelectorAll('[data-mayah]').forEach(el => el.onclick = () => {
-      const [sn, ai] = el.dataset.mayah.split(':').map(Number);
-      saveLastAyah(sn, ai);
-      body.querySelectorAll('.mushaf-ayah.cur').forEach(x => x.classList.remove('cur'));
-      el.classList.add('cur');
-      toast('حُفظ موضعك: الآية ' + ai);
-    });
+    body.innerHTML = html; bindMushafActions(body,'read');
     if (state.pendingAyahScroll && state.focusAyah) {
       const el = body.querySelector(`[data-mayah="${state.focusAyah.surah}:${state.focusAyah.ayah}"]`);
       if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
@@ -772,7 +765,7 @@ const TAFSIR_SOURCES = [
   { id: 'sahih', label: 'English', en: true }
 ];
 const TAFSIR_CACHE = 'qk-tafsir-v1';
-let tafsirAyah = null;
+let tafsirAyah = null; let tafsirSurah=null;
 let tafsirSource = localStorage.getItem('qk.tafsir') || 'mukhtasar';
 if (!TAFSIR_SOURCES.some(x => x.id === tafsirSource)) tafsirSource = 'mukhtasar';
 let tafsirToken = 0;
@@ -806,9 +799,9 @@ async function fetchCachedJson(url) {
   return r.json();
 }
 
-function openTafsir(a) {
+function openTafsir(a,surah) {
   if (!a || !state.surah) return;
-  tafsirAyah = a;
+  tafsirAyah = a; tafsirSurah=surah||state.surah;
   const panel = $('#tafsirPanel');
   panel.classList.remove('hidden');
   document.body.classList.add('tafsir-open');
@@ -824,7 +817,7 @@ function closeTafsir() {
 $('#tafsirClose').onclick = closeTafsir;
 
 async function renderTafsir() {
-  const a = tafsirAyah, s = state.surah;
+  const a = tafsirAyah, s = tafsirSurah||state.surah;
   if (!a || !s) return;
   const src = TAFSIR_SOURCES.find(x => x.id === tafsirSource) || TAFSIR_SOURCES[0];
   $('#tafsirTitle').textContent = `سورة ${s.name} — الآية ${a.i}`;
