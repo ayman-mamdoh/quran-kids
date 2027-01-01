@@ -51,6 +51,7 @@ audio.preload = 'auto';
    claimAudio يوقف كل صوت آخر ويرفع عدّاد الجيل حتى لا يبدأ صوت قديم متأخر
    (بعد تحميل توقيتات مثلًا) فوق الصوت الجديد. */
 let audioGen = 0;
+let readPlaying = false;
 function stopAdhanAudio(){try{adhanAudio.pause();adhanAudio.currentTime=0;adhanAudio.ontimeupdate=null;}catch(e){}}
 function claimAudio(except){
   audioGen++;
@@ -418,13 +419,18 @@ function mushafBoxHTML(idPrefix) {
       <button class="round" id="${idPrefix}MushafNext" aria-label="الصفحة التالية">⏮</button>
     </div>
     <div class="mushaf-body" id="${idPrefix}MushafBody" dir="rtl">جارٍ تحميل الصفحة…</div>
-    <div id="${idPrefix}MushafActions" style="display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span id="${idPrefix}MushafSel" style="font-weight:bold"></span><button class="chip" data-maction="listen">🔊 استمع</button><button class="chip" data-maction="tafsir">📚 التفسير</button><button class="chip" data-maction="save">🔖 احفظ</button></div>     <p class="hint">اضغط أي آية في الصفحة لتحديدها، فتظهر خيارات: استمع، التفسير، احفظ.</p>
+    <div id="${idPrefix}MushafActions" style="display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span id="${idPrefix}MushafSel" style="font-weight:bold"></span><button class="chip" data-maction="listen">🔊 استمع</button><button class="chip" data-maction="continuous">▶ تلاوة مستمرة</button><button class="chip" data-maction="tafsir">📚 التفسير</button><button class="chip" data-maction="save">🔖 احفظ</button></div>     <p class="hint">اضغط أي آية في الصفحة لتحديدها، فتظهر خيارات: استمع، ▶ تلاوة مستمرة، التفسير، احفظ.</p>
   </div>`;
+}
+function readPlayHTML() {
+  return '<div class="read-play-bar" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0">'
+    + '<button class="bigbtn small green" id="readPlayBtn" type="button">▶ تلاوة مستمرة</button>'
+    + '<span id="readPlayLbl" style="font-weight:800;color:#2e7d32"></span></div>';
 }
 function readHTML() {
   const s = state.surah;
-  if (mushafView) return viewToggleHTML() + mushafBoxHTML('read');
-  return viewToggleHTML() + basmalaHTML() + s.ayahs.map(a => `
+  if (mushafView) return viewToggleHTML() + readPlayHTML() + mushafBoxHTML('read');
+  return viewToggleHTML() + readPlayHTML() + basmalaHTML() + s.ayahs.map(a => `
     <div class="ayah" data-ayah="${a.i}">
       <div class="head">
         <span class="badge">${a.i}</span>
@@ -507,7 +513,7 @@ async function mushafPageHTML(page){
   }
   return html;
 }
-let mushafSel=null; async function mushafAyahData(sn,ai){const d=await sectionData(sectionOfSurah(sn)); const surah=d.surahs.find(x=>x.n===sn); if(!surah)return null; const ayah=surah.ayahs.find(x=>x.i===ai); return ayah?{surah,ayah}:null;} function bindMushafActions(body,idPrefix){const bar=$('#'+idPrefix+'MushafActions'),sel=$('#'+idPrefix+'MushafSel'); mushafSel=null; if(bar)bar.style.display='none'; if(!body)return; const saveBtn=bar?bar.querySelector('[data-maction="save"]'):null; const refreshSave=()=>{if(saveBtn&&mushafSel)saveBtn.textContent=isBookmarked(mushafSel.surah.n,mushafSel.ayah.i)?'🔖 محفوظة':'🔖 احفظ';}; body.querySelectorAll('[data-mayah]').forEach(el=>el.onclick=async()=>{const [sn,ai]=el.dataset.mayah.split(':').map(Number); saveLastAyah(sn,ai); body.querySelectorAll('.mushaf-ayah.cur').forEach(x=>x.classList.remove('cur')); el.classList.add('cur'); try{mushafSel=await mushafAyahData(sn,ai);}catch(e){mushafSel=null;} if(!mushafSel){if(bar)bar.style.display='none'; return;} if(sel)sel.textContent='سورة '+(mushafSel.surah.name||SURAH_NAMES[sn-1])+' — الآية '+ai; refreshSave(); if(bar)bar.style.display='flex';}); if(bar)bar.querySelectorAll('[data-maction]').forEach(b=>b.onclick=()=>{if(!mushafSel)return; const {surah,ayah}=mushafSel; if(b.dataset.maction==='listen')playSingle(ayah,surah.n); else if(b.dataset.maction==='tafsir')openTafsir(ayah,surah); else if(b.dataset.maction==='save'){toggleBookmark(surah,ayah); refreshSave();}});} async function renderMushafPage(){
+let mushafSel=null; async function mushafAyahData(sn,ai){const d=await sectionData(sectionOfSurah(sn)); const surah=d.surahs.find(x=>x.n===sn); if(!surah)return null; const ayah=surah.ayahs.find(x=>x.i===ai); return ayah?{surah,ayah}:null;} function bindMushafActions(body,idPrefix){const bar=$('#'+idPrefix+'MushafActions'),sel=$('#'+idPrefix+'MushafSel'); mushafSel=null; if(bar)bar.style.display='none'; if(!body)return; const saveBtn=bar?bar.querySelector('[data-maction="save"]'):null; const refreshSave=()=>{if(saveBtn&&mushafSel)saveBtn.textContent=isBookmarked(mushafSel.surah.n,mushafSel.ayah.i)?'🔖 محفوظة':'🔖 احفظ';}; body.querySelectorAll('[data-mayah]').forEach(el=>el.onclick=async()=>{const [sn,ai]=el.dataset.mayah.split(':').map(Number); saveLastAyah(sn,ai); body.querySelectorAll('.mushaf-ayah.cur').forEach(x=>x.classList.remove('cur')); el.classList.add('cur'); try{mushafSel=await mushafAyahData(sn,ai);}catch(e){mushafSel=null;} if(!mushafSel){if(bar)bar.style.display='none'; return;} if(sel)sel.textContent='سورة '+(mushafSel.surah.name||SURAH_NAMES[sn-1])+' — الآية '+ai; refreshSave(); if(bar)bar.style.display='flex';}); if(bar)bar.querySelectorAll('[data-maction]').forEach(b=>b.onclick=()=>{if(!mushafSel)return; const {surah,ayah}=mushafSel; if(b.dataset.maction==='continuous'){if(readPlaying)stopAll();else runReadSequence(surah.n,ayah.i);}else if(b.dataset.maction==='listen')playSingle(ayah,surah.n); else if(b.dataset.maction==='tafsir')openTafsir(ayah,surah); else if(b.dataset.maction==='save'){toggleBookmark(surah,ayah); refreshSave();}});} async function renderMushafPage(){
   const box=$('#mushafBox');if(!box)return;
   box.style.display=mushafView?'block':'none';
   const pt=$('#ptxt');if(pt)pt.style.display=mushafView?'none':'';
@@ -639,6 +645,7 @@ function bindPane() {
   const s = state.surah;
 
   if (state.mode === 'read') {
+    const rpb=document.getElementById('readPlayBtn'); if(rpb) rpb.onclick=toggleReadPlay; updateReadPlayUI();
     bindViewToggle(app, () => {
       if (mushafView) {
         const f = (state.focusAyah && state.focusAyah.surah === s.n) ? state.focusAyah.ayah : s.ayahs[0].i;
@@ -1032,9 +1039,94 @@ function togglePlay() {
   runSequence(nowIdx);
 }
 
+let readPos = null;
+function updateReadPlayUI() {
+  const btn = document.getElementById('readPlayBtn');
+  if (btn) btn.textContent = readPlaying ? '⏸ إيقاف التلاوة' : '▶ تلاوة مستمرة';
+  const lbl = document.getElementById('readPlayLbl');
+  if (!lbl) return;
+  const p = readPos || state.focusAyah || state.lastAyah || (state.surah ? { surah: state.surah.n, ayah: 1 } : null);
+  lbl.textContent = p ? ('سورة ' + (SURAH_NAMES[p.surah - 1] || p.surah) + ' — الآية ' + p.ayah) : '';
+}
+function readStartPos() {
+  if (typeof mushafSel !== 'undefined' && mushafSel && mushafSel.surah && mushafSel.ayah) return { surah: mushafSel.surah.n, ayah: mushafSel.ayah.i };
+  if (state.focusAyah && (mushafView || !state.surah || state.focusAyah.surah === state.surah.n)) return { surah: state.focusAyah.surah, ayah: state.focusAyah.ayah };
+  if (state.lastAyah && (mushafView || !state.surah || state.lastAyah.surah === state.surah.n)) return { surah: state.lastAyah.surah, ayah: state.lastAyah.ayah };
+  return { surah: state.surah ? state.surah.n : 1, ayah: 1 };
+}
+async function showReadPosition(surahNum, ayahIndex) {
+  readPos = { surah: surahNum, ayah: ayahIndex };
+  state.focusAyah = { surah: surahNum, ayah: ayahIndex };
+  saveLastAyah(surahNum, ayahIndex);
+  if (state.mode !== 'read') { updateReadPlayUI(); return; }
+  const surahChanged = !state.surah || state.surah.n !== surahNum;
+  if (mushafView) {
+    const page = pageOfAyah(surahNum, ayahIndex);
+    if (page !== mushafPage || surahChanged) {
+      /* Flip the mushaf page so the listener follows with his eyes;
+         do not use gotoReadMushafPage/openSurah here: they call stopAll(). */
+      mushafPage = page;
+      if (surahChanged) {
+        try {
+          await loadSection(sectionOfSurah(surahNum));
+          const s = state.data && state.data.surahs.find(x => x.n === surahNum);
+          if (s) { state.surah = s; state.last = s.n; try { localStorage.setItem('qk.last', String(s.n)); } catch (e) {} }
+        } catch (e) {}
+      }
+      state.keepMushafPage = true;
+      state.pendingAyahScroll = true;
+      renderSurah();
+    } else {
+      document.querySelectorAll('.mushaf-ayah.cur').forEach(el => el.classList.remove('cur'));
+      const el = document.querySelector('.mushaf-ayah[data-mayah="' + surahNum + ':' + ayahIndex + '"]');
+      if (el) { el.classList.add('cur'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+  } else if (surahChanged) {
+    try {
+      await loadSection(sectionOfSurah(surahNum));
+      const s = state.data && state.data.surahs.find(x => x.n === surahNum);
+      if (s) { state.surah = s; state.last = s.n; try { localStorage.setItem('qk.last', String(s.n)); } catch (e) {} }
+    } catch (e) {}
+    state.pendingAyahScroll = true;
+    renderSurah();
+  } else {
+    document.querySelectorAll('.ayah.now').forEach(el => el.classList.remove('now'));
+    const el = document.querySelector('.ayah[data-ayah="' + ayahIndex + '"]');
+    if (el) { el.classList.add('now'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+  updateReadPlayUI();
+}
+async function runReadSequence(surahNum, ayahIndex) {
+  if (readPlaying) return;
+  stopAll();
+  const token = ++seqToken;
+  const gen = claimAudio('recitation');
+  readPlaying = true;
+  updateReadPlayUI();
+  let s = surahNum, a = ayahIndex;
+  const alive = () => readPlaying && token === seqToken && gen === audioGen;
+  try {
+    while (alive() && s <= 114) {
+      const ayah = await mushafAyahData(s, a);
+      if (!alive()) break;
+      if (!ayah) { s++; a = 1; continue; }
+      await showReadPosition(s, a);
+      if (!alive()) break;
+      await Promise.race([playOnce(ayah, s), new Promise(res => { const t = setInterval(() => { if (!alive()) { clearInterval(t); res(); } }, 250); })]);
+      a++;
+    }
+  } catch (e) {}
+  if (token === seqToken) { readPlaying = false; updateReadPlayUI(); }
+}
+function toggleReadPlay() {
+  if (readPlaying) { stopAll(); return; }
+  const p = readStartPos();
+  runReadSequence(p.surah, p.ayah);
+}
 function stopAll() {
   seqToken++;
   playing = false;
+  readPlaying = false; updateReadPlayUI();
   if (segmentFinish) segmentFinish(); else clearSegmentMonitor();
   audio.pause();
   audio.onended = null;
