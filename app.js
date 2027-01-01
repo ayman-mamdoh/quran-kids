@@ -7,6 +7,9 @@ const RECITERS = {
   minshawi:  { id: 'ar.minshawi', name: 'المنشاوي', q: 128 },
   mustafa:   { name: 'مصطفى إسماعيل', code: 'mustafa-ismail/r1', surahBase: 'https://server8.mp3quran.net/mustafa/' },
   banna:     { name: 'البنا', code: 'mahmoud-banna/r1', surahBase: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/' },
+    jibreel:   { name: 'محمد جبريل', code: 'muhammad-jibreel/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/' },
+    dossari:   { name: 'ياسر الدوسري', code: 'yasser-dosari/r1', surahBase: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/' },
+    muaiqly:   { name: 'ماهر المعيقلي', code: 'maher-muaiqly/r1', surahBase: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/' },
   /* رفعت: لا يوجد مصحف كامل؛ 15 سورة عبر MP3Quran + 21 سورة محلية في data/refaat (منها جزئية: الواقعة 1-38، الحاقة 1-24، المرسلات 1-23، التكوير 1-21، الانشقاق 1-15، التين 4-8).
      الآية غير الموجودة بصوت رفعت (علامة رابعة في التوقيتات) تعمل بصوت المنشاوي، أقرب القراء إليه في التطبيق، وخارج هذه السور يعمل المنشاوي كاملًا مع تنبيه. */
   refaat:    { name: 'رفعت', code: 'muhammad-refaat/r1', surahBase: 'https://cdn.mp3quran.net/audio/muhammad-refaat/r1/', localSurahs: [55, 56, 69, 76, 77, 78, 81, 83, 84, 90, 93, 94, 95, 97, 99, 101, 102, 103, 104, 105, 106], availableSurahs: [1, 54, 55, 56, 69, 72, 73, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106] }
@@ -282,7 +285,7 @@ function renderHome() {
   <div id="qdoors" class="qdoors"></div>
   <p class="foot">
     نص المصحف: مصحف حفص — الموسوعة القرآنية quranpedia.net<br>
-    التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
+    التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ومحمد جبريل وياسر الدوسري وماهر المعيقلي ورفعت) · معاني الكلمات: السراج في بيان غريب القرآن · التفسير: المختصر وابن كثير والقرطبي والطبري والسعدي وغيرهم عبر Quran.com · الترجمة الإنجليزية: Sahih International عبر AlQuran Cloud
   </p>`;
   mountDoors();
   const r = $('#resume');
@@ -1422,7 +1425,7 @@ function openSettings() {
     <div class="note">
       <b>أهل الذكر</b> — تطبيق مجاني بلا إعلانات ولا حسابات، وتقدّمك محفوظ على جهازك.<br>
       نص المصحف: مصحف حفص من «الموسوعة القرآنية» quranpedia.net ·
-      التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ورفعت) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
+      التلاوة: cdn.islamic.network وMP3Quran (مصطفى إسماعيل والطبلاوي والبنا ومحمد جبريل وياسر الدوسري وماهر المعيقلي ورفعت) · معاني الكلمات: «السراج في بيان غريب القرآن» و«التبيان في تفسير غريب القرآن» ·
       التفسير: «المختصر» محليًا، وابن كثير والقرطبي والطبري والسعدي والبغوي والوسيط والميسر عبر Quran.com API · الترجمة الإنجليزية Sahih International عبر AlQuran Cloud. أصوات الأذان من مكتبة prayertime.live القابلة للتنزيل، وأذان محمد رفعت من Internet Archive. تُحفظ الآيات التي تفتحها للعمل بدون نت.
     </div>`;
   $('#sheet').classList.remove('hidden');
