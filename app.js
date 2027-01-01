@@ -1107,7 +1107,7 @@ async function runReadSequence(surahNum, ayahIndex) {
   const alive = () => readPlaying && token === seqToken && gen === audioGen;
   try {
     while (alive() && s <= 114) {
-      const ayah = await mushafAyahData(s, a);
+      const found = await mushafAyahData(s, a); const ayah = found && found.ayah;
       if (!alive()) break;
       if (!ayah) { s++; a = 1; continue; }
       await showReadPosition(s, a);
